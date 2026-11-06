@@ -1,0 +1,186 @@
+/* =========================================================
+   Campus Internship & Skill Matching System - Login page
+   Save as: static/css/login.css
+   ========================================================= */
+
+:root {
+  --navy-900: #0a1b3d;
+  --navy-800: #0f2a5c;
+  --blue-600: #1d4ed8;
+  --blue-700: #1e40af;
+  --blue-300: #93b4f5;
+  --ink: #14213d;
+  --muted: #5b6b86;
+  --line: #d9e1ee;
+  --surface: #f4f7fc;
+  --white: #ffffff;
+
+  --font-head: "Sora", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-body: "Source Sans 3", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+body {
+  font-family: var(--font-body);
+  color: var(--ink);
+  background: var(--surface);
+}
+
+/* ---------- Brand panel (left) ---------- */
+.brand-panel {
+  position: relative;
+  padding: 3rem 4rem;
+  color: var(--white);
+  background:
+    linear-gradient(rgba(147, 180, 245, 0.07) 1px, transparent 1px) 0 0 / 40px 40px,
+    linear-gradient(90deg, rgba(147, 180, 245, 0.07) 1px, transparent 1px) 0 0 / 40px 40px,
+    linear-gradient(160deg, var(--navy-800) 0%, var(--navy-900) 100%);
+}
+
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--blue-600);
+  color: var(--white);
+  flex-shrink: 0;
+}
+
+.brand-name {
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: 1.05rem;
+  letter-spacing: 0.01em;
+}
+
+.brand-body { max-width: 520px; padding: 3rem 0; }
+
+.brand-title {
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: clamp(2rem, 3.2vw, 2.9rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  margin-bottom: 1.25rem;
+}
+
+.brand-text {
+  font-size: 1.1rem;
+  line-height: 1.65;
+  color: #cfdcf5;
+  margin-bottom: 2rem;
+}
+
+.brand-points li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0;
+  font-size: 1.05rem;
+  color: #e6edfb;
+}
+.brand-points svg { color: var(--blue-300); flex-shrink: 0; }
+
+.brand-footer { font-size: 0.9rem; color: var(--blue-300); }
+
+/* ---------- Form panel (right) ---------- */
+.form-panel {
+  background: var(--white);
+  padding: 3rem 1.5rem;
+}
+
+.form-wrap { width: 100%; max-width: 420px; }
+
+.mobile-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 2rem;
+  font-family: var(--font-head);
+  font-weight: 600;
+  color: var(--navy-800);
+}
+
+.form-title {
+  font-family: var(--font-head);
+  font-weight: 700;
+  font-size: 1.85rem;
+  letter-spacing: -0.01em;
+  color: var(--navy-900);
+  margin-bottom: 0.35rem;
+}
+
+.form-subtitle { color: var(--muted); margin-bottom: 1.75rem; }
+
+.form-label { font-weight: 600; font-size: 0.95rem; color: var(--navy-800); }
+
+.form-control {
+  border-color: var(--line);
+  font-size: 1rem;
+}
+.form-control:focus {
+  border-color: var(--blue-600);
+  box-shadow: 0 0 0 0.2rem rgba(29, 78, 216, 0.18);
+}
+
+/* Show/hide password button joins the input visually */
+.btn-toggle {
+  border: 1px solid var(--line);
+  border-left: 0;
+  background: var(--white);
+  color: var(--muted);
+  padding-inline: 0.9rem;
+}
+.btn-toggle:hover { color: var(--blue-700); background: var(--surface); }
+.btn-toggle:focus-visible {
+  outline: 0;
+  box-shadow: 0 0 0 0.2rem rgba(29, 78, 216, 0.25);
+  color: var(--blue-700);
+}
+.input-group:focus-within .form-control,
+.input-group:focus-within .btn-toggle { border-color: var(--blue-600); }
+
+/* Sign in button */
+.btn-signin {
+  --bs-btn-bg: var(--blue-600);
+  --bs-btn-border-color: var(--blue-600);
+  --bs-btn-hover-bg: var(--blue-700);
+  --bs-btn-hover-border-color: var(--blue-700);
+  --bs-btn-active-bg: var(--navy-800);
+  --bs-btn-active-border-color: var(--navy-800);
+  --bs-btn-disabled-bg: var(--blue-600);
+  --bs-btn-disabled-border-color: var(--blue-600);
+  font-weight: 600;
+  font-size: 1.05rem;
+  padding-block: 0.7rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+.alert { font-size: 0.95rem; }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 991.98px) {
+  .form-panel {
+    min-height: 100vh;
+    align-items: flex-start !important;
+    padding-top: 2.5rem;
+  }
+}
+
+@media (min-width: 992px) and (max-width: 1199.98px) {
+  .brand-panel { padding: 2.5rem; }
+}
+
+@media (max-width: 575.98px) {
+  .form-panel { padding: 2rem 1.25rem; }
+  .form-title { font-size: 1.6rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation-duration: 0.01ms !important; }
+}

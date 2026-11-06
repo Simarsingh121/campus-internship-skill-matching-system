@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ opportunity.title }} | Campus Placement Portal</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <style>
+    :root {
+      --navy: #102b5c;
+      --navy-dark: #0b1f45;
+      --ink: #14213d;
+      --muted: #6b7a90;
+      --line: #e1e7f0;
+      --surface: #ffffff;
+      --page: #f4f6fb;
+      --radius: 12px;
+    }
+
+    body { background: var(--page); color: var(--ink); font-size: .95rem; }
+
+    .navbar { background: var(--navy); border-bottom: 3px solid var(--navy-dark); }
+    .navbar-brand { letter-spacing: .2px; }
+
+    .card { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: 0 1px 2px rgba(16, 43, 92, .04); }
+    .muted { color: var(--muted); }
+    .card-head { padding: .85rem 1.2rem; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: .5rem; }
+    .section-title { font-weight: 700; font-size: 1.02rem; margin: 0; }
+    .card-body-pad { padding: 1.1rem 1.2rem; }
+
+    .breadcrumb { font-size: .85rem; }
+    .breadcrumb a { color: var(--navy); text-decoration: none; }
+    .breadcrumb a:hover { text-decoration: underline; }
+
+    /* Header */
+    .opp-header { padding: 1.3rem 1.4rem; border-left: 4px solid var(--navy); }
+    .opp-header h1 { font-size: 1.55rem; font-weight: 700; margin: 0 0 .25rem; }
+    .opp-company { font-size: 1.02rem; font-weight: 600; color: #2c3e5c; }
+    .meta-row { display: flex; flex-wrap: wrap; gap: .4rem .6rem; margin-top: .85rem; }
+    .chip { display: inline-flex; align-items: center; gap: .35rem; font-size: .8rem; padding: .3rem .65rem; border-radius: 6px; background: #f1f4f9; color: #3d4b61; }
+    .chip.pay { background: #e3f4ea; color: #1e7a45; font-weight: 600; }
+    .chip.deadline { background: #fdf0e0; color: #8a4b00; font-weight: 600; }
+
+    .description { white-space: pre-line; color: #33415a; line-height: 1.65; }
+
+    /* Requirement rows */
+    .req-list { list-style: none; margin: 0; padding: 0; }
+    .req-list li { display: flex; justify-content: space-between; gap: 1rem; padding: .6rem 0; border-bottom: 1px solid var(--line); }
+    .req-list li:last-child { border-bottom: 0; padding-bottom: 0; }
+    .req-list li:first-child { padding-top: 0; }
+    .req-label { color: var(--muted); }
+    .req-value { font-weight: 600; text-align: right; }
+
+    /* Eligibility */
+    .elig-banner { display: flex; align-items: center; gap: .7rem; padding: .75rem .9rem; border-radius: 10px; font-weight: 600; }
+    .elig-banner i { font-size: 1.3rem; }
+    .elig-banner.ok  { background: #e3f4ea; color: #14663a; }
+    .elig-banner.no  { background: #fbe6e6; color: #a12828; }
+    .reason-list { margin: .75rem 0 0; padding-left: 1.2rem; color: #7c2323; }
+    .reason-list li { margin-bottom: .25rem; }
+
+    /* Skill match */
+    .match-pct { font-size: 2rem; font-weight: 700; line-height: 1; }
+    .match-bar { height: 10px; border-radius: 10px; background: #e8edf5; overflow: hidden; }
+    .match-bar > div { height: 100%; border-radius: 10px; }
+    .match-high { background: #1e7a45; }
+    .match-mid  { background: #d99a00; }
+    .match-low  { background: #b94646; }
+    .skill-group-title { font-size: .76rem; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); font-weight: 600; margin-bottom: .45rem; }
+    .skill-tag { display: inline-flex; align-items: center; gap: .3rem; font-size: .8rem; padding: .25rem .6rem; border-radius: 20px; margin: 0 .3rem .4rem 0; }
+    .skill-tag.have { background: #e3f4ea; color: #14663a; }
+    .skill-tag.lack { background: #fbe6e6; color: #a12828; }
+
+    /* Application status badge */
+    .status { display: inline-block; font-size: .8rem; font-weight: 600; padding: .28rem .7rem; border-radius: 20px; background: #edf2f7; color: #475467; }
+    .status-applied, .status-submitted, .status-pending { background: #e6edfa; color: #1d417f; }
+    .status-under_review, .status-reviewing { background: #fdf3dc; color: #7a5200; }
+    .status-shortlisted { background: #e3f4ea; color: #1e7a45; }
+    .status-selected, .status-accepted { background: #d6f0e0; color: #14663a; }
+    .status-rejected { background: #fbe6e6; color: #a12828; }
+
+    .btn-navy { background: var(--navy); border-color: var(--navy); color: #fff; font-weight: 600; }
+    .btn-navy:hover, .btn-navy:focus { background: var(--navy-dark); border-color: var(--navy-dark); color: #fff; }
+
+    @media (min-width: 992px) { .sticky-side { position: sticky; top: 1rem; } }
+  </style>
+</head>
+<body>
+<nav class="navbar navbar-dark px-3 px-md-4 py-3">
+  <span class="navbar-brand fw-semibold"><i class="bi bi-briefcase-fill me-2"></i>Campus Placement Portal</span>
+  <div class="d-flex align-items-center gap-3 text-white">
+    <span class="d-none d-sm-inline"><i class="bi bi-person-circle me-1"></i>{{ session.get('full_name') }}</span>
+    <a href="{{ url_for('logout') }}" class="btn btn-outline-light btn-sm">Logout</a>
+  </div>
+</nav>
+
+<main class="container-xl px-3 px-md-4 py-4">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+      <div class="alert alert-{{ 'warning' if category == 'warning' else category }} alert-dismissible fade show">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+      </div>
+    {% endfor %}
+  {% endwith %}
+
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-3">
+      <li class="breadcrumb-item"><a href="{{ url_for('student_dashboard') }}"><i class="bi bi-arrow-left me-1"></i>Back to Dashboard</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Internship Details</li>
+    </ol>
+  </nav>
+
+  <!-- Header -->
+  <section class="card opp-header mb-4">
+    <h1>{{ opportunity.title }}</h1>
+    <div class="opp-company"><i class="bi bi-building me-1"></i>{{ opportunity.company_name }}</div>
+    <div class="meta-row">
+      {% if opportunity.location %}
+        <span class="chip"><i class="bi bi-geo-alt"></i>{{ opportunity.location }}</span>
+      {% endif %}
+      <span class="chip pay"><i class="bi bi-cash-coin"></i>
+        {% if opportunity.minimum_compensation is not none or opportunity.maximum_compensation is not none %}
+          {{ opportunity.minimum_compensation or '' }}{% if opportunity.minimum_compensation and opportunity.maximum_compensation %} – {% endif %}{{ opportunity.maximum_compensation or '' }}{% if opportunity.compensation_period %} / {{ opportunity.compensation_period }}{% endif %}
+        {% else %}
+          Compensation not specified
+        {% endif %}
+      </span>
+      <span class="chip deadline"><i class="bi bi-calendar-event"></i>Deadline: {{ opportunity.application_deadline.strftime('%d %b %Y') if opportunity.application_deadline else '—' }}</span>
+    </div>
+  </section>
+
+  <div class="row g-4 align-items-start">
+    <!-- Left: description + requirements -->
+    <div class="col-lg-7">
+      <section class="card mb-4">
+        <div class="card-head"><i class="bi bi-card-text"></i><h2 class="section-title">About this Internship</h2></div>
+        <div class="card-body-pad">
+          {% if opportunity.description %}
+            <div class="description">{{ opportunity.description }}</div>
+          {% else %}
+            <p class="muted mb-0">No description has been provided for this internship.</p>
+          {% endif %}
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><i class="bi bi-list-check"></i><h2 class="section-title">Requirements</h2></div>
+        <div class="card-body-pad">
+          <ul class="req-list">
+            <li>
+              <span class="req-label">Minimum CGPA</span>
+              <span class="req-value">{{ opportunity.minimum_cgpa if opportunity.minimum_cgpa is not none else 'Not specified' }}</span>
+            </li>
+            <li>
+              <span class="req-label">Graduation Year</span>
+              <span class="req-value">
+                {% if opportunity.minimum_graduation_year and opportunity.maximum_graduation_year %}
+                  {% if opportunity.minimum_graduation_year == opportunity.maximum_graduation_year %}
+                    {{ opportunity.minimum_graduation_year }}
+                  {% else %}
+                    {{ opportunity.minimum_graduation_year }} – {{ opportunity.maximum_graduation_year }}
+                  {% endif %}
+                {% elif opportunity.minimum_graduation_year %}
+                  {{ opportunity.minimum_graduation_year }} or later
+                {% elif opportunity.maximum_graduation_year %}
+                  {{ opportunity.maximum_graduation_year }} or earlier
+                {% else %}
+                  Not specified
+                {% endif %}
+              </span>
+            </li>
+            <li>
+              <span class="req-label">Application Deadline</span>
+              <span class="req-value">{{ opportunity.application_deadline.strftime('%d %b %Y') if opportunity.application_deadline else '—' }}</span>
+            </li>
+          </ul>
+        </div>
+      </section>
+    </div>
+
+    <!-- Right: eligibility, skills, action -->
+    <div class="col-lg-5">
+      <div class="sticky-side">
+
+        <!-- Eligibility -->
+        <section class="card mb-4">
+          <div class="card-head"><i class="bi bi-shield-check"></i><h2 class="section-title">Your Eligibility</h2></div>
+          <div class="card-body-pad">
+            {% if is_eligible %}
+              <div class="elig-banner ok"><i class="bi bi-check-circle-fill"></i><span>You meet the requirements for this internship.</span></div>
+            {% else %}
+              <div class="elig-banner no"><i class="bi bi-x-circle-fill"></i><span>You are not eligible for this internship.</span></div>
+              {% if ineligibility_reasons %}
+                <ul class="reason-list">
+                  {% for reason in ineligibility_reasons %}
+                    <li>{{ reason }}</li>
+                  {% endfor %}
+                </ul>
+              {% endif %}
+            {% endif %}
+          </div>
+        </section>
+
+        <!-- Skill match -->
+        <section class="card mb-4">
+          <div class="card-head"><i class="bi bi-bullseye"></i><h2 class="section-title">Skill Match</h2></div>
+          <div class="card-body-pad">
+            {% set pct = (match.weighted_skill_match_pct if match and match.weighted_skill_match_pct is not none else 0)|float %}
+            {% set pct_bar = [[pct, 0]|max, 100]|min %}
+            <div class="d-flex justify-content-between align-items-end mb-2">
+              <span class="match-pct">{{ pct|round(0)|int }}%</span>
+              <span class="muted small">weighted match on required skills</span>
+            </div>
+            <div class="match-bar mb-3" role="progressbar" aria-valuenow="{{ pct|round(0)|int }}" aria-valuemin="0" aria-valuemax="100" aria-label="Skill match percentage">
+              <div class="{{ 'match-high' if pct >= 70 else ('match-mid' if pct >= 40 else 'match-low') }}" style="width: {{ pct_bar }}%;"></div>
+            </div>
+
+            <div class="skill-group-title">Matched skills</div>
+            <div class="mb-3">
+              {% for skill in matched_skills %}
+                <span class="skill-tag have"><i class="bi bi-check2"></i>{{ skill }}</span>
+              {% else %}
+                <span class="muted small">None of the required skills matched yet.</span>
+              {% endfor %}
+            </div>
+
+            <div class="skill-group-title">Missing required skills</div>
+            <div>
+              {% for skill in missing_required_skills %}
+                <span class="skill-tag lack"><i class="bi bi-x"></i>{{ skill }}</span>
+              {% else %}
+                <span class="muted small">You have all the required skills.</span>
+              {% endfor %}
+            </div>
+          </div>
+        </section>
+
+        <!-- Application / action -->
+        <section class="card">
+          <div class="card-head"><i class="bi bi-send"></i><h2 class="section-title">Application</h2></div>
+          <div class="card-body-pad">
+            {% if already_applied %}
+              <div class="mb-1 muted small">You have already applied for this internship.</div>
+              <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="muted">Status:</span>
+                {% if existing_application and existing_application.status %}
+                  <span class="status status-{{ existing_application.status|lower }}">{{ existing_application.status|replace('_', ' ')|title }}</span>
+                {% else %}
+                  <span class="status">Submitted</span>
+                {% endif %}
+              </div>
+              {% if existing_application and existing_application.application_date %}
+                <div class="muted small mt-2">Applied on {{ existing_application.application_date.strftime('%d %b %Y') }}</div>
+              {% endif %}
+            {% elif not application_open %}
+              <div class="alert alert-secondary mb-0 d-flex align-items-center gap-2">
+                <i class="bi bi-lock-fill"></i><span>Applications for this internship are closed.</span>
+              </div>
+            {% elif not is_eligible %}
+              <div class="alert alert-danger mb-0 d-flex align-items-center gap-2">
+                <i class="bi bi-slash-circle"></i><span>You cannot apply because you do not meet the requirements listed above.</span>
+              </div>
+            {% else %}
+              <p class="muted mb-3">Applications are open and you are eligible. Submit a cover letter to apply.</p>
+              <a href="{{ url_for('apply_internship', opportunity_id=opportunity.opportunity_id) }}" class="btn btn-navy w-100 py-2">
+                <i class="bi bi-send me-1"></i>Apply Now
+              </a>
+            {% endif %}
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

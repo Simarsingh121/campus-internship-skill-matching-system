@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Review Skills | Campus Placement Portal</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <style>
+    :root {
+      --navy: #102b5c;
+      --navy-dark: #0b1f45;
+      --ink: #14213d;
+      --muted: #6b7a90;
+      --line: #e1e7f0;
+      --surface: #ffffff;
+      --page: #f4f6fb;
+      --radius: 12px;
+    }
+
+    body { background: var(--page); color: var(--ink); font-size: .95rem; }
+
+    .navbar { background: var(--navy); border-bottom: 3px solid var(--navy-dark); }
+    .navbar-brand { letter-spacing: .2px; }
+
+    .card { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: 0 1px 2px rgba(16, 43, 92, .04); }
+    .muted { color: var(--muted); }
+    .section-title { font-weight: 700; font-size: 1.05rem; margin: 0; }
+    .card-head { padding: .9rem 1.1rem; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: .5rem; flex-wrap: wrap; }
+    .card-body-pad { padding: 1.1rem; }
+
+    .breadcrumb { font-size: .85rem; }
+    .breadcrumb a { color: var(--navy); text-decoration: none; }
+    .breadcrumb a:hover { text-decoration: underline; }
+
+    .btn-navy { background: var(--navy); border-color: var(--navy); color: #fff; font-weight: 600; }
+    .btn-navy:hover, .btn-navy:focus { background: var(--navy-dark); border-color: var(--navy-dark); color: #fff; }
+    .btn-navy:disabled { background: var(--navy); border-color: var(--navy); opacity: .75; }
+
+    .status { display: inline-block; font-size: .74rem; font-weight: 600; padding: .25rem .6rem; border-radius: 20px; background: #edf2f7; color: #475467; white-space: nowrap; }
+    .status-processed { background: #e3f4ea; color: #1e7a45; }
+    .status-needs_ocr { background: #fdf3dc; color: #7a5200; }
+    .status-failed { background: #fbe6e6; color: #a12828; }
+    .status-pending { background: #e6edfa; color: #1d417f; }
+
+    .chip { display: inline-flex; align-items: center; gap: .3rem; font-size: .76rem; padding: .22rem .55rem; border-radius: 6px; background: #f1f4f9; color: #3d4b61; }
+    .chip.profile { background: #e6edfa; color: #1d417f; }
+
+    /* One row per skill */
+    .skill-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .8rem 1.1rem; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+    .skill-row:last-child { border-bottom: 0; }
+    .skill-name { font-weight: 700; }
+    .skill-meta { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .3rem; }
+
+    .conf-bar { width: 90px; height: 6px; border-radius: 6px; background: #e8edf5; overflow: hidden; display: inline-block; vertical-align: middle; }
+    .conf-bar > div { height: 100%; background: #1e7a45; }
+    .conf-bar.mid > div { background: #d99a00; }
+
+    .decision .btn { font-size: .85rem; font-weight: 600; }
+    .btn-check:checked + .btn-outline-success { background: #1e7a45; border-color: #1e7a45; color: #fff; }
+    .btn-check:checked + .btn-outline-danger { background: #b94646; border-color: #b94646; color: #fff; }
+    .btn-check:focus-visible + .btn { box-shadow: 0 0 0 .2rem rgba(16, 43, 92, .25); }
+  </style>
+</head>
+<body>
+<nav class="navbar navbar-dark px-3 px-md-4 py-3">
+  <span class="navbar-brand fw-semibold"><i class="bi bi-briefcase-fill me-2"></i>Campus Placement Portal</span>
+  <div class="d-flex align-items-center gap-3 text-white">
+    <span class="d-none d-sm-inline"><i class="bi bi-person-circle me-1"></i>{{ session.get('full_name') }}</span>
+    <a href="{{ url_for('logout') }}" class="btn btn-outline-light btn-sm">Logout</a>
+  </div>
+</nav>
+
+<main class="container-xl px-3 px-md-4 py-4">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, message in messages %}
+      <div class="alert alert-{{ 'warning' if category == 'warning' else category }} alert-dismissible fade show">
+        {{ message }}
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+      </div>
+    {% endfor %}
+  {% endwith %}
+
+  <nav aria-label="breadcrumb">
+    <ol class="breadcrumb mb-3">
+      <li class="breadcrumb-item"><a href="{{ url_for('student_dashboard') }}">Dashboard</a></li>
+      <li class="breadcrumb-item"><a href="{{ url_for('resume_upload') }}">My Resume</a></li>
+      <li class="breadcrumb-item active" aria-current="page">Review Skills</li>
+    </ol>
+  </nav>
+
+  <!-- Resume summary -->
+  <section class="card card-body-pad mb-4">
+    <div class="d-flex flex-column flex-sm-row justify-content-between gap-2">
+      <div>
+        <h2 class="fw-bold fs-4 mb-1"><i class="bi bi-file-earmark-text me-2"></i>{{ resume.original_filename }}</h2>
+        <div class="muted small">
+          Version {{ resume.version_no }} · {{ (resume.file_size_bytes / 1024)|round(0)|int }} KB ·
+          uploaded {{ resume.uploaded_at.strftime('%d %b %Y, %H:%M') if resume.uploaded_at else '—' }}
+          {% if resume.text_length %} · {{ resume.text_length }} characters of text read{% endif %}
+        </div>
+      </div>
+      <div class="d-flex align-items-start gap-2">
+        {% if resume.is_current %}<span class="chip">Current resume</span>{% else %}<span class="chip">Older version</span>{% endif %}
+        <span class="status status-{{ resume.parse_status|lower }}">{{ resume.parse_status|replace('_', ' ')|title }}</span>
+      </div>
+    </div>
+  </section>
+
+  {% if resume.parse_status == 'NEEDS_OCR' %}
+    <div class="alert alert-warning">
+      <div class="fw-semibold mb-1"><i class="bi bi-exclamation-triangle me-1"></i>No readable text was found in this PDF</div>
+      It looks like a scanned image. Text recognition (OCR) is not available yet, so no skills could be detected.
+      Please export your resume as a text-based PDF, or upload a DOCX file.
+    </div>
+    <a href="{{ url_for('resume_upload') }}" class="btn btn-navy"><i class="bi bi-upload me-1"></i>Upload a different file</a>
+
+  {% elif resume.parse_status == 'FAILED' %}
+    <div class="alert alert-danger">
+      <div class="fw-semibold mb-1"><i class="bi bi-x-octagon me-1"></i>This resume could not be read</div>
+      The file may be damaged, password protected, or empty of text. Please upload a different copy.
+    </div>
+    <a href="{{ url_for('resume_upload') }}" class="btn btn-navy"><i class="bi bi-upload me-1"></i>Upload a different file</a>
+
+  {% elif resume.parse_status == 'PENDING' %}
+    <div class="alert alert-info">This resume has not been processed yet.</div>
+
+  {% else %}
+    {% if not resume.is_current %}
+      <div class="alert alert-secondary small">You are looking at an older version of your resume. Your newest upload is listed under <a href="{{ url_for('resume_upload') }}">My Resume</a>.</div>
+    {% endif %}
+
+    <!-- Skills waiting for a decision -->
+    <section class="card mb-4">
+      <div class="card-head">
+        <div>
+          <h3 class="section-title">Detected skills</h3>
+          <div class="muted small">Only skills you confirm are added to your profile.</div>
+        </div>
+        {% if detected %}
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-success" id="confirmAll">Confirm all</button>
+            <button type="button" class="btn btn-sm btn-outline-danger" id="rejectAll">Reject all</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="clearAll">Clear</button>
+          </div>
+        {% endif %}
+      </div>
+
+      {% if detected %}
+        <form method="POST" action="{{ url_for('resume_review_submit', resume_id=resume.resume_id) }}" id="reviewForm">
+          {% for skill in detected %}
+            {% set pct = ((skill.confidence_score|float if skill.confidence_score is not none else 0) * 100)|round|int %}
+            <div class="skill-row">
+              <div>
+                <div class="skill-name">{{ skill.skill_name }}</div>
+                <div class="skill-meta">
+                  {% if skill.category %}<span class="chip">{{ skill.category }}</span>{% endif %}
+                  <span class="chip" title="{{ 'Skill name found in the resume' if skill.extraction_method == 'DICTIONARY' else 'Similar spelling found in the resume' }}">
+                    {{ 'Exact / known name' if skill.extraction_method == 'DICTIONARY' else 'Similar spelling' }}
+                  </span>
+                  <span class="chip">
+                    Confidence {{ pct }}%
+                    <span class="conf-bar {{ '' if pct >= 85 else 'mid' }}"><div style="width: {{ pct }}%;"></div></span>
+                  </span>
+                  {% if skill.profile_source %}
+                    <span class="chip profile"><i class="bi bi-person-check"></i>Already in your profile ({{ 'resume-confirmed' if skill.profile_source == 'RESUME_CONFIRMED' else 'added manually' }})</span>
+                  {% endif %}
+                </div>
+              </div>
+              <div class="btn-group decision" role="group" aria-label="Decision for {{ skill.skill_name }}">
+                <input type="radio" class="btn-check" name="decision_{{ skill.skill_id }}" id="c{{ skill.skill_id }}" value="confirm" autocomplete="off">
+                <label class="btn btn-outline-success" for="c{{ skill.skill_id }}"><i class="bi bi-check2 me-1"></i>Confirm</label>
+                <input type="radio" class="btn-check" name="decision_{{ skill.skill_id }}" id="r{{ skill.skill_id }}" value="reject" autocomplete="off">
+                <label class="btn btn-outline-danger" for="r{{ skill.skill_id }}"><i class="bi bi-x me-1"></i>Reject</label>
+              </div>
+            </div>
+          {% endfor %}
+          <div class="card-body-pad border-top d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
+            <span class="muted small" id="decisionCount">Nothing chosen yet. Skills you leave blank stay here for later.</span>
+            <button type="submit" class="btn btn-navy px-4" id="saveBtn"><i class="bi bi-save me-1"></i>Save my choices</button>
+          </div>
+        </form>
+      {% else %}
+        <div class="card-body-pad muted">
+          {% if confirmed or rejected %}
+            There are no skills waiting for your decision.
+          {% else %}
+            None of the skills in our skills list were found in this resume. Make sure the skills appear as text in your resume.
+          {% endif %}
+        </div>
+      {% endif %}
+    </section>
+
+    <div class="row g-4 align-items-start">
+      <!-- Confirmed -->
+      <div class="col-lg-6">
+        <section class="card">
+          <div class="card-head"><h3 class="section-title">Confirmed skills</h3><span class="muted small">{{ confirmed|length }}</span></div>
+          {% for skill in confirmed %}
+            <div class="skill-row">
+              <div>
+                <div class="skill-name"><i class="bi bi-patch-check-fill text-success me-1"></i>{{ skill.skill_name }}</div>
+                <div class="muted small">Confirmed {{ skill.confirmed_at.strftime('%d %b %Y') if skill.confirmed_at else '' }} · saved to your profile</div>
+              </div>
+            </div>
+          {% else %}
+            <div class="card-body-pad muted small">Nothing confirmed from this resume yet.</div>
+          {% endfor %}
+        </section>
+      </div>
+
+      <!-- Rejected -->
+      <div class="col-lg-6">
+        <section class="card">
+          <div class="card-head"><h3 class="section-title">Rejected skills</h3><span class="muted small">{{ rejected|length }}</span></div>
+          {% for skill in rejected %}
+            <div class="skill-row">
+              <div>
+                <div class="skill-name">{{ skill.skill_name }}</div>
+                <div class="muted small">Will not be suggested again</div>
+              </div>
+              <form method="POST" action="{{ url_for('resume_skill_restore', resume_id=resume.resume_id, skill_id=skill.skill_id) }}">
+                <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-arrow-counterclockwise me-1"></i>Review again</button>
+              </form>
+            </div>
+          {% else %}
+            <div class="card-body-pad muted small">No rejected skills.</div>
+          {% endfor %}
+        </section>
+      </div>
+    </div>
+  {% endif %}
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  (function () {
+    var form = document.getElementById('reviewForm');
+    if (!form) return;
+    var counter = document.getElementById('decisionCount');
+    var saveBtn = document.getElementById('saveBtn');
+
+    function setAll(value) {
+      form.querySelectorAll('input[type=radio]').forEach(function (radio) {
+        radio.checked = (value !== '' && radio.value === value);
+      });
+      update();
+    }
+
+    function update() {
+      var confirmCount = form.querySelectorAll('input[value=confirm]:checked').length;
+      var rejectCount = form.querySelectorAll('input[value=reject]:checked').length;
+      counter.textContent = (confirmCount + rejectCount === 0)
+        ? 'Nothing chosen yet. Skills you leave blank stay here for later.'
+        : confirmCount + ' to confirm, ' + rejectCount + ' to reject.';
+    }
+
+    document.getElementById('confirmAll').addEventListener('click', function () { setAll('confirm'); });
+    document.getElementById('rejectAll').addEventListener('click', function () { setAll('reject'); });
+    document.getElementById('clearAll').addEventListener('click', function () { setAll(''); });
+    form.addEventListener('change', update);
+    form.addEventListener('submit', function () { saveBtn.disabled = true; });
+    window.addEventListener('pageshow', function (e) { if (e.persisted) saveBtn.disabled = false; });
+    update();
+  })();
+</script>
+</body>
+</html>

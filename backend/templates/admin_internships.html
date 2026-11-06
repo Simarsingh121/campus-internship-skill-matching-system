@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Internship Management</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<style>
+body{background:#f3f6fb;color:#142b50;font-family:Arial,sans-serif}.wrap{max-width:1200px;margin:34px auto;padding:0 18px}
+.panel,.stat{background:#fff;border:1px solid #d9e3f1;border-radius:12px;box-shadow:0 2px 8px #17345a0b}
+.panel{overflow:hidden}.panel-head{padding:16px 20px;border-bottom:1px solid #e1e8f2;display:flex;justify-content:space-between;align-items:center}
+.table th{font-size:12px;color:#64748b;background:#f7f9fc;text-transform:uppercase}.table td{vertical-align:middle;font-size:13px}
+.stat{padding:15px 18px}.stat small{color:#64748b}.stat strong{display:block;font-size:25px}
+.badge-status{font-size:11px;padding:5px 9px;border-radius:20px;background:#e8eef8}.published{background:#dff5e9;color:#147342}.draft{background:#fff1d6;color:#8a5b00}.closed{background:#fee2e2;color:#a11}
+a{text-decoration:none}.muted{color:#64748b}
+</style></head><body>
+<div class="wrap">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div><a href="{{ url_for('admin_dashboard') }}" class="small">← Admin Dashboard</a><h2 class="mt-2 mb-1">Internship Management</h2><p class="muted mb-0">Create, configure and manage internship opportunities.</p></div>
+    <a class="btn btn-primary" href="{{ url_for('admin_internship_create') }}"><i class="bi bi-plus-lg me-1"></i> Post Internship</a>
+  </div>
+  {% with messages=get_flashed_messages(with_categories=true) %}{% for category,message in messages %}
+    <div class="alert alert-{{ 'danger' if category=='danger' else category }} alert-dismissible fade show">{{ message }}<button class="btn-close" data-bs-dismiss="alert"></button></div>
+  {% endfor %}{% endwith %}
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3"><div class="stat"><small>Total internships</small><strong>{{ stats.total or 0 }}</strong></div></div>
+    <div class="col-6 col-lg-3"><div class="stat"><small>Active and published</small><strong>{{ stats.active or 0 }}</strong></div></div>
+    <div class="col-6 col-lg-3"><div class="stat"><small>Drafts</small><strong>{{ stats.drafts or 0 }}</strong></div></div>
+    <div class="col-6 col-lg-3"><div class="stat"><small>Closed / expired</small><strong>{{ stats.closed or 0 }}</strong></div></div>
+  </div>
+  <section class="panel">
+    <div class="panel-head"><h5 class="mb-0">All Internships</h5><span class="muted small">{{ internships|length }} shown · max 250</span></div>
+    <form class="row g-2 p-3 border-bottom" method="get">
+      <div class="col-md-7"><input class="form-control" name="q" value="{{ search_query }}" placeholder="Search title, company or location"></div>
+      <div class="col-md-3"><select class="form-select" name="status"><option value="">All statuses</option>{% for item in status_options %}<option value="{{ item }}" {% if selected_status==item %}selected{% endif %}>{{ item|title }}</option>{% endfor %}</select></div>
+      <div class="col-md-2 d-flex gap-2"><button class="btn btn-primary flex-grow-1">Search</button><a class="btn btn-outline-secondary" href="{{ url_for('admin_internships') }}">Clear</a></div>
+    </form>
+    <div class="table-responsive"><table class="table table-hover mb-0">
+      <thead><tr><th>Internship</th><th>Company</th><th>Deadline</th><th>Min CGPA</th><th>Skills</th><th>Applications</th><th>Status</th><th></th></tr></thead>
+      <tbody>{% for item in internships %}
+      <tr>
+        <td><strong>{{ item.title }}</strong><div class="muted small">{{ item.location or 'Location not specified' }}</div></td>
+        <td>{{ item.company_name }}</td>
+        <td>{{ item.application_deadline.strftime('%d %b %Y') if item.application_deadline else '—' }}</td>
+        <td>{{ '%.2f'|format(item.minimum_cgpa) }}</td>
+        <td>{{ item.configured_skill_count }} <span class="muted small">({{ item.required_skill_count }} required)</span></td>
+        <td>{{ item.application_count }}</td>
+        <td><span class="badge-status {{ item.status|lower }}">{{ item.status|replace('_',' ')|title }}</span></td>
+        <td class="text-nowrap"><a class="btn btn-sm btn-outline-primary" href="{{ url_for('admin_internship_detail',opportunity_id=item.opportunity_id) }}">View</a> <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('admin_internship_edit',opportunity_id=item.opportunity_id) }}">Edit</a></td>
+      </tr>{% else %}<tr><td colspan="8" class="text-center py-5 muted">No internships match this search.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+</div><script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script></body></html>

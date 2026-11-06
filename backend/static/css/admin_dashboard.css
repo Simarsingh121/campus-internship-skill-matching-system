@@ -1,0 +1,398 @@
+/* =========================================================
+   Campus Internship & Skill Matching System - Admin Dashboard
+   Save as: static/css/admin_dashboard.css
+   ========================================================= */
+
+:root {
+  --navy-950: #081634;
+  --navy-900: #0a1b3d;
+  --navy-800: #0f2a5c;
+  --navy-700: #183a78;
+  --blue-600: #1d4ed8;
+  --blue-100: #e3ecfc;
+  --blue-50:  #f0f5fe;
+  --blue-300: #93b4f5;
+
+  --ink: #14213d;
+  --muted: #62718c;
+  --line: #e1e7f1;
+  --bg: #f3f5f9;
+  --white: #ffffff;
+
+  --radius-lg: 14px;
+  --radius-md: 10px;
+  --shadow: 0 1px 2px rgba(10, 27, 61, 0.05), 0 4px 14px rgba(10, 27, 61, 0.06);
+
+  --sidebar-w: 264px;
+  --font-head: "Sora", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-body: "Source Sans 3", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+body {
+  font-family: var(--font-body);
+  background: var(--bg);
+  color: var(--ink);
+}
+
+h1, h2 { font-family: var(--font-head); }
+
+/* ---------- App shell ---------- */
+.app-shell { display: flex; min-height: 100vh; }
+.main-area { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+
+/* ---------- Sidebar ---------- */
+#sidebar { --bs-offcanvas-width: var(--sidebar-w); border: 0; }
+
+.sidebar-inner {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  padding: 1.25rem 0.9rem;
+  background: linear-gradient(180deg, var(--navy-800) 0%, var(--navy-950) 100%);
+  color: var(--white);
+  overflow-y: auto;
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.25rem 0.5rem 1.5rem;
+  margin-bottom: 0.5rem;
+  border-bottom: 1px solid rgba(147, 180, 245, 0.18);
+}
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-md);
+  background: var(--blue-600);
+  font-size: 1.15rem;
+  flex-shrink: 0;
+}
+.brand-name {
+  font-family: var(--font-head);
+  font-weight: 600;
+  font-size: 0.98rem;
+  line-height: 1.25;
+}
+
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding-top: 0.75rem;
+  flex: 1 1 auto;
+}
+
+.nav-item-link {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: var(--radius-md);
+  color: #c4d3f0;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 0.15s, color 0.15s;
+}
+.nav-item-link i { font-size: 1.1rem; width: 1.25rem; text-align: center; }
+.nav-item-link:hover { background: rgba(255, 255, 255, 0.08); color: var(--white); }
+.nav-item-link:focus-visible { outline: 2px solid var(--blue-300); outline-offset: 2px; }
+.nav-item-link.active {
+  background: var(--white);
+  color: var(--navy-800);
+  font-weight: 600;
+}
+
+.sidebar-footer {
+  padding-top: 1rem;
+  margin-top: 1rem;
+  border-top: 1px solid rgba(147, 180, 245, 0.18);
+}
+.logout-link:hover { background: rgba(220, 53, 69, 0.2); color: #ffd7db; }
+
+/* Desktop: fixed-width column that stays in view */
+@media (min-width: 992px) {
+  .sidebar-col {
+    flex: 0 0 var(--sidebar-w);
+    width: var(--sidebar-w);
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  #sidebar { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+}
+
+/* ---------- Top bar ---------- */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.8rem 1.5rem;
+  background: var(--white);
+  border-bottom: 1px solid var(--line);
+}
+
+.btn-menu {
+  font-size: 1.6rem;
+  line-height: 1;
+  padding: 0.15rem 0.5rem;
+  color: var(--navy-800);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.btn-menu:hover { background: var(--blue-50); color: var(--navy-800); }
+
+.topbar-title h1 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--navy-900);
+  margin: 0;
+}
+.topbar-title p { font-size: 0.9rem; color: var(--muted); }
+
+.profile-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.3rem 0.6rem 0.3rem 0.3rem;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--ink);
+}
+.profile-btn:hover { background: var(--blue-50); }
+.profile-btn:focus-visible { outline: 2px solid var(--blue-600); outline-offset: 2px; }
+
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--navy-800);
+  color: var(--white);
+  font-family: var(--font-head);
+  font-weight: 600;
+}
+.profile-text { text-align: left; line-height: 1.2; }
+.profile-name { display: block; font-weight: 600; font-size: 0.92rem; }
+.profile-role { display: block; font-size: 0.78rem; color: var(--muted); }
+
+/* ---------- Content ---------- */
+.content { padding: 1.5rem; }
+
+/* Statistic cards */
+.stat-card {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  height: 100%;
+  padding: 1.25rem;
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+.stat-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 12px;
+  background: var(--blue-100);
+  color: var(--navy-700);
+  font-size: 1.4rem;
+  flex-shrink: 0;
+}
+.stat-label { margin: 0; font-size: 0.92rem; color: var(--muted); font-weight: 500; }
+.stat-value {
+  margin: 0.1rem 0 0;
+  font-family: var(--font-head);
+  font-size: 1.9rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--navy-900);
+}
+
+/* Panels */
+.panel {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.1rem 1.35rem;
+  border-bottom: 1px solid var(--line);
+}
+.panel-head h2 { margin: 0; font-size: 1.05rem; font-weight: 600; color: var(--navy-900); }
+.panel-link { font-size: 0.9rem; font-weight: 600; color: var(--blue-600); text-decoration: none; }
+.panel-link:hover { text-decoration: underline; }
+.panel-body { padding: 1.25rem 1.35rem; }
+
+/* Table */
+.table { --bs-table-bg: transparent; margin-bottom: 0; }
+.table thead th {
+  padding: 0.8rem 1.35rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+.table tbody td {
+  padding: 0.95rem 1.35rem;
+  border-bottom: 1px solid var(--line);
+  color: #3a4a66;
+  white-space: nowrap;
+}
+.table tbody tr:last-child td { border-bottom: 0; }
+.table tbody tr:hover td { background: var(--blue-50); }
+.cell-main { font-weight: 600; color: var(--ink); }
+
+/* Status colours (shared by badges, dots and bars) */
+:root {
+  --st-pending: #b7791f;      --st-pending-bg: #fdf3dc;
+  --st-shortlisted: #1d4ed8;  --st-shortlisted-bg: #e3ecfc;
+  --st-interview: #5b3fd1;    --st-interview-bg: #ece8fb;
+  --st-selected: #17803d;     --st-selected-bg: #dcf3e5;
+  --st-rejected: #c0352b;     --st-rejected-bg: #fbe4e2;
+}
+
+.status-badge {
+  display: inline-block;
+  padding: 0.28rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.status-pending     { color: var(--st-pending);     background: var(--st-pending-bg); }
+.status-shortlisted { color: var(--st-shortlisted); background: var(--st-shortlisted-bg); }
+.status-interview   { color: var(--st-interview);   background: var(--st-interview-bg); }
+.status-selected    { color: var(--st-selected);    background: var(--st-selected-bg); }
+.status-rejected    { color: var(--st-rejected);    background: var(--st-rejected-bg); }
+
+/* Opportunities list */
+.opportunity {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.35rem;
+  border-bottom: 1px solid var(--line);
+}
+.opportunity:last-child { border-bottom: 0; }
+.opportunity-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: var(--radius-md);
+  background: var(--blue-100);
+  color: var(--navy-700);
+  font-size: 1.15rem;
+  flex-shrink: 0;
+}
+.opportunity-text { flex: 1 1 auto; min-width: 0; }
+.opportunity-title { margin: 0; font-weight: 600; color: var(--ink); }
+.opportunity-meta { margin: 0; font-size: 0.9rem; color: var(--muted); }
+.opportunity-date { font-size: 0.88rem; color: var(--muted); white-space: nowrap; }
+
+/* Status summary */
+.status-row + .status-row { margin-top: 1.1rem; }
+.status-row-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.4rem;
+  font-size: 0.95rem;
+  color: #3a4a66;
+}
+.status-row-head strong { color: var(--navy-900); font-family: var(--font-head); font-weight: 600; }
+.dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 0.55rem;
+  border-radius: 50%;
+}
+.dot-pending     { background: var(--st-pending); }
+.dot-shortlisted { background: var(--st-shortlisted); }
+.dot-interview   { background: var(--st-interview); }
+.dot-selected    { background: var(--st-selected); }
+.dot-rejected    { background: var(--st-rejected); }
+
+.progress { height: 8px; background: var(--bg); border-radius: 999px; }
+.bar-pending     { background: var(--st-pending); }
+.bar-shortlisted { background: var(--st-shortlisted); }
+.bar-interview   { background: var(--st-interview); }
+.bar-selected    { background: var(--st-selected); }
+.bar-rejected    { background: var(--st-rejected); }
+
+/* Quick actions */
+.quick-actions { display: grid; gap: 0.65rem; }
+.btn-action {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.7rem 1rem;
+  text-align: left;
+  font-weight: 600;
+  color: var(--navy-800);
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.btn-action i { font-size: 1.1rem; }
+.btn-action:hover { background: var(--blue-50); border-color: var(--blue-300); color: var(--navy-800); }
+.btn-action:focus-visible { outline: 2px solid var(--blue-600); outline-offset: 2px; }
+.btn-action-primary { background: var(--blue-600); border-color: var(--blue-600); color: var(--white); }
+.btn-action-primary:hover { background: var(--navy-700); border-color: var(--navy-700); color: var(--white); }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 575.98px) {
+  .topbar { padding: 0.7rem 1rem; }
+  .content { padding: 1rem; }
+  .stat-value { font-size: 1.65rem; }
+  .opportunity { flex-wrap: wrap; }
+  .opportunity-date { margin-left: 58px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
+
+
+/* Dashboard database-status variants */
+.nav-item-link[aria-disabled="true"] { cursor: default; opacity: 0.82; }
+.nav-item-link[aria-disabled="true"] small { font-size: 0.68rem; color: #9fb4d9; }
+.status-applied, .status-pending { color: var(--st-pending); background: var(--st-pending-bg); }
+.status-under_review { color: #53657f; background: #e9eef5; }
+.status-shortlisted { color: var(--st-shortlisted); background: var(--st-shortlisted-bg); }
+.status-selected { color: var(--st-selected); background: var(--st-selected-bg); }
+.status-rejected { color: var(--st-rejected); background: var(--st-rejected-bg); }
+.status-withdrawn { color: #596579; background: #edf0f4; }
+.dot-review { background: #53657f; }
+.dot-withdrawn { background: #596579; }
+.bar-review { background: #53657f; }
+.bar-withdrawn { background: #596579; }

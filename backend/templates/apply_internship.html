@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Apply: {{ opportunity.title }} | Campus Placement Portal</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <style>
+    :root {
+      --navy: #102b5c;
+      --navy-dark: #0b1f45;
+      --ink: #14213d;
+      --muted: #6b7a90;
+      --line: #e1e7f0;
+      --surface: #ffffff;
+      --page: #f4f6fb;
+      --radius: 12px;
+    }
+
+    body { background: var(--page); color: var(--ink); font-size: .95rem; }
+
+    .navbar { background: var(--navy); border-bottom: 3px solid var(--navy-dark); }
+    .navbar-brand { letter-spacing: .2px; }
+
+    .card { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: 0 1px 2px rgba(16, 43, 92, .04); }
+    .muted { color: var(--muted); }
+
+    .breadcrumb { font-size: .85rem; }
+    .breadcrumb a { color: var(--navy); text-decoration: none; }
+    .breadcrumb a:hover { text-decoration: underline; }
+
+    .opp-summary { padding: 1.1rem 1.3rem; border-left: 4px solid var(--navy); }
+    .opp-summary h1 { font-size: 1.35rem; font-weight: 700; margin: 0 0 .2rem; }
+    .opp-summary .company { font-weight: 600; color: #2c3e5c; }
+    .chip { display: inline-flex; align-items: center; gap: .35rem; font-size: .8rem; padding: .28rem .65rem; border-radius: 6px; background: #f1f4f9; color: #3d4b61; margin-top: .6rem; }
+
+    .form-card { padding: 1.3rem; }
+    .form-card .form-label { font-weight: 600; }
+    textarea.form-control { border-color: #cfd8e6; border-radius: 10px; resize: vertical; min-height: 220px; line-height: 1.55; }
+    textarea.form-control:focus { border-color: var(--navy); box-shadow: 0 0 0 .2rem rgba(16, 43, 92, .15); }
+
+    .counter { font-size: .82rem; color: var(--muted); }
+    .counter.warn { color: #946200; font-weight: 600; }
+    .counter.limit { color: #a12828; font-weight: 600; }
+
+    .btn-navy { background: var(--navy); border-color: var(--navy); color: #fff; font-weight: 600; }
+    .btn-navy:hover, .btn-navy:focus { background: var(--navy-dark); border-color: var(--navy-dark); color: #fff; }
+    .btn-navy:disabled { background: var(--navy); border-color: var(--navy); opacity: .75; }
+  </style>
+</head>
+<body>
+<nav class="navbar navbar-dark px-3 px-md-4 py-3">
+  <span class="navbar-brand fw-semibold"><i class="bi bi-briefcase-fill me-2"></i>Campus Placement Portal</span>
+  <div class="d-flex align-items-center gap-3 text-white">
+    <span class="d-none d-sm-inline"><i class="bi bi-person-circle me-1"></i>{{ session.get('full_name') }}</span>
+    <a href="{{ url_for('logout') }}" class="btn btn-outline-light btn-sm">Logout</a>
+  </div>
+</nav>
+
+<main class="container-xl px-3 px-md-4 py-4">
+  <div class="mx-auto" style="max-width: 760px;">
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ 'warning' if category == 'warning' else category }} alert-dismissible fade show">
+          {{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+      {% endfor %}
+    {% endwith %}
+
+    <nav aria-label="breadcrumb">
+      <ol class="breadcrumb mb-3">
+        <li class="breadcrumb-item"><a href="{{ url_for('student_dashboard') }}">Dashboard</a></li>
+        <li class="breadcrumb-item"><a href="{{ url_for('opportunity_details', opportunity_id=opportunity.opportunity_id) }}">Internship Details</a></li>
+        <li class="breadcrumb-item active" aria-current="page">Apply</li>
+      </ol>
+    </nav>
+
+    <section class="card opp-summary mb-4">
+      <div class="muted small text-uppercase" style="letter-spacing:.5px;">You are applying for</div>
+      <h1>{{ opportunity.title }}</h1>
+      <div class="company"><i class="bi bi-building me-1"></i>{{ opportunity.company_name }}</div>
+      {% if opportunity.location %}
+        <span class="chip"><i class="bi bi-geo-alt"></i>{{ opportunity.location }}</span>
+      {% endif %}
+    </section>
+
+    <section class="card form-card mb-3">
+      <div class="d-flex align-items-start gap-3">
+        <i class="bi bi-file-earmark-check fs-4 text-success"></i>
+        <div>
+          <div class="fw-semibold">Resume attached to this application</div>
+          <div class="small muted">
+            {{ current_resume.original_filename }}
+            · Version {{ current_resume.version_no }}
+            · Text extraction: {{ current_resume.parse_status|title }}
+          </div>
+          <div class="small muted mt-1">This current resume will be linked to your application when you submit it.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card form-card">
+      <form method="POST" id="applyForm" novalidate>
+        <div class="mb-2">
+          <label for="cover_letter" class="form-label">Cover Letter <span class="text-danger">*</span></label>
+          <textarea class="form-control" id="cover_letter" name="cover_letter" rows="9" maxlength="2000" required
+                    placeholder="Introduce yourself, explain why you are interested in this internship, and highlight the skills, projects or experience that make you a good fit."></textarea>
+          <div class="invalid-feedback" id="coverLetterError">Please write a cover letter before submitting.</div>
+          <div class="d-flex justify-content-between mt-2">
+            <span class="muted small">Maximum 2,000 characters.</span>
+            <span class="counter" id="charCounter" aria-live="polite">0 / 2000</span>
+          </div>
+        </div>
+
+        <div class="d-flex flex-column-reverse flex-sm-row justify-content-end gap-2 mt-4 pt-3 border-top">
+          <a href="{{ url_for('opportunity_details', opportunity_id=opportunity.opportunity_id) }}" class="btn btn-outline-secondary px-4">Cancel</a>
+          <button type="submit" class="btn btn-navy px-4" id="submitBtn">
+            <span class="btn-label"><i class="bi bi-send me-1"></i>Submit Application</span>
+            <span class="btn-loading d-none"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Submitting...</span>
+          </button>
+        </div>
+      </form>
+    </section>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  (function () {
+    var MAX = 2000;
+    var form = document.getElementById('applyForm');
+    var field = document.getElementById('cover_letter');
+    var counter = document.getElementById('charCounter');
+    var btn = document.getElementById('submitBtn');
+    var label = btn.querySelector('.btn-label');
+    var loading = btn.querySelector('.btn-loading');
+    var submitting = false;
+
+    function updateCounter() {
+      var len = field.value.length;
+      counter.textContent = len + ' / ' + MAX;
+      counter.classList.toggle('limit', len >= MAX);
+      counter.classList.toggle('warn', len >= MAX * 0.9 && len < MAX);
+    }
+
+    function setLoading(on) {
+      submitting = on;
+      btn.disabled = on;
+      label.classList.toggle('d-none', on);
+      loading.classList.toggle('d-none', !on);
+    }
+
+    field.addEventListener('input', function () {
+      updateCounter();
+      if (field.value.trim()) field.classList.remove('is-invalid');
+    });
+
+    form.addEventListener('submit', function (e) {
+      if (submitting) { e.preventDefault(); return; }
+      if (!field.value.trim()) {
+        e.preventDefault();
+        field.classList.add('is-invalid');
+        field.focus();
+        return;
+      }
+      setLoading(true);
+    });
+
+    // Restore the button if the user returns via the browser back button
+    window.addEventListener('pageshow', function (e) {
+      if (e.persisted) setLoading(false);
+    });
+
+    updateCounter();
+  })();
+</script>
+</body>
+</html>

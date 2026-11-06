@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin Dashboard | Campus Internship &amp; Skill Matching System</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Source+Sans+3:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_dashboard.css') }}">
+</head>
+<body>
+<div class="app-shell">
+  <aside class="sidebar-col">
+    <div class="offcanvas-lg offcanvas-start" tabindex="-1" id="sidebar" aria-labelledby="sidebarLabel">
+      <div class="sidebar-inner">
+        <div class="sidebar-brand">
+          <span class="brand-mark" aria-hidden="true"><i class="bi bi-briefcase-fill"></i></span>
+          <span class="brand-name" id="sidebarLabel">Campus Placement Portal</span>
+          <button type="button" class="btn-close btn-close-white d-lg-none ms-auto"
+                  data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="Close menu"></button>
+        </div>
+
+        <nav class="sidebar-nav" aria-label="Main navigation">
+          <a href="{{ url_for('admin_dashboard') }}" class="nav-item-link active" aria-current="page">
+            <i class="bi bi-speedometer2"></i><span>Dashboard</span>
+          </a>
+          <a href="{{ url_for('admin_students') }}" class="nav-item-link"><i class="bi bi-mortarboard"></i><span>Students</span></a>
+          <a href="{{ url_for('admin_companies') }}" class="nav-item-link"><i class="bi bi-buildings"></i><span>Companies</span></a>
+          <a href="{{ url_for('admin_internships') }}" class="nav-item-link"><i class="bi bi-briefcase"></i><span>Internships</span></a>
+          <a href="{{ url_for('admin_applications') }}" class="nav-item-link"><i class="bi bi-file-earmark-text"></i><span>Applications</span></a>
+          <a href="{{ url_for('admin_interviews') }}" class="nav-item-link"><i class="bi bi-calendar-check"></i><span>Interviews</span></a>
+          <a href="{{ url_for('admin_offers') }}" class="nav-item-link"><i class="bi bi-award"></i><span>Offers</span></a>
+        </nav>
+
+        <div class="sidebar-footer">
+          <a href="{{ url_for('logout') }}" class="nav-item-link logout-link">
+            <i class="bi bi-box-arrow-right"></i><span>Logout</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main-area">
+    <header class="topbar">
+      <button class="btn btn-menu d-lg-none" type="button" data-bs-toggle="offcanvas"
+              data-bs-target="#sidebar" aria-controls="sidebar" aria-label="Open menu">
+        <i class="bi bi-list"></i>
+      </button>
+      <div class="topbar-title">
+        <h1>Admin Dashboard</h1>
+        <p class="mb-0 d-none d-sm-block">Welcome back, {{ session.get('full_name') or 'Admin' }}</p>
+      </div>
+      <div class="dropdown ms-auto">
+        <button class="profile-btn" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+          <span class="avatar" aria-hidden="true">{{ (session.get('full_name') or 'A')[0]|upper }}</span>
+          <span class="profile-text d-none d-md-block">
+            <span class="profile-name">{{ session.get('full_name') or 'Admin' }}</span>
+            <span class="profile-role">Administrator</span>
+          </span>
+          <i class="bi bi-chevron-down d-none d-md-inline"></i>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+          <li class="dropdown-header">Signed in as<br><strong>{{ session.get('full_name') or 'Admin' }}</strong></li>
+          <li><hr class="dropdown-divider"></li>
+          <li><a class="dropdown-item" href="{{ url_for('logout') }}"><i class="bi bi-box-arrow-right me-2"></i>Logout</a></li>
+        </ul>
+      </div>
+    </header>
+
+    <main class="content">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, message in messages %}
+            <div class="alert alert-{{ 'danger' if category == 'danger' else category }} alert-dismissible fade show" role="alert">
+              {{ message }}
+              <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      <section class="row g-3 g-xl-4 mb-4" aria-label="Key statistics">
+        <div class="col-12 col-sm-6 col-xl-3">
+          <article class="stat-card">
+            <span class="stat-icon"><i class="bi bi-mortarboard-fill"></i></span>
+            <div><p class="stat-label">Total Students</p><p class="stat-value">{{ stats.students }}</p></div>
+          </article>
+        </div>
+        <div class="col-12 col-sm-6 col-xl-3">
+          <article class="stat-card">
+            <span class="stat-icon"><i class="bi bi-buildings-fill"></i></span>
+            <div><p class="stat-label">Total Companies</p><p class="stat-value">{{ stats.companies }}</p></div>
+          </article>
+        </div>
+        <div class="col-12 col-sm-6 col-xl-3">
+          <article class="stat-card">
+            <span class="stat-icon"><i class="bi bi-briefcase-fill"></i></span>
+            <div><p class="stat-label">Active Internships</p><p class="stat-value">{{ stats.internships }}</p></div>
+          </article>
+        </div>
+        <div class="col-12 col-sm-6 col-xl-3">
+          <article class="stat-card">
+            <span class="stat-icon"><i class="bi bi-file-earmark-text-fill"></i></span>
+            <div><p class="stat-label">Total Applications</p><p class="stat-value">{{ stats.applications }}</p></div>
+          </article>
+        </div>
+      </section>
+
+      <div class="row g-3 g-xl-4">
+        <div class="col-xl-8">
+          <section class="panel mb-3 mb-xl-4">
+            <div class="panel-head"><h2>Recent Applications</h2><span class="text-secondary small">Latest 5 records</span></div>
+            <div class="table-responsive">
+              <table class="table align-middle mb-0">
+                <thead><tr><th>Student</th><th>Internship</th><th>Company</th><th>Applied on</th><th>Status</th></tr></thead>
+                <tbody>
+                {% for application in recent_applications %}
+                  <tr>
+                    <td><span class="cell-main">{{ application.student_name }}</span></td>
+                    <td>{{ application.opportunity_title }}</td>
+                    <td>{{ application.company_name }}</td>
+                    <td>{{ application.application_date.strftime('%d %b %Y') if application.application_date else '—' }}</td>
+                    <td><span class="status-badge status-{{ application.status|lower }}">{{ application.status|replace('_', ' ')|title }}</span></td>
+                  </tr>
+                {% else %}
+                  <tr><td colspan="5" class="text-center text-secondary py-4">No applications found.</td></tr>
+                {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head"><h2>Recent Internship Opportunities</h2><span class="text-secondary small">Latest published opportunities</span></div>
+            <ul class="opportunity-list list-unstyled mb-0">
+              {% for opportunity in recent_opportunities %}
+                <li class="opportunity">
+                  <span class="opportunity-icon"><i class="bi bi-building"></i></span>
+                  <div class="opportunity-text">
+                    <p class="opportunity-title">{{ opportunity.title }}</p>
+                    <p class="opportunity-meta">{{ opportunity.company_name }} · {{ opportunity.opportunity_type|replace('_', ' ')|title }}</p>
+                  </div>
+                  <span class="opportunity-date">Deadline: {{ opportunity.application_deadline.strftime('%d %b %Y') if opportunity.application_deadline else '—' }}</span>
+                </li>
+              {% else %}
+                <li class="p-4 text-center text-secondary">No published opportunities found.</li>
+              {% endfor %}
+            </ul>
+          </section>
+        </div>
+
+        <div class="col-xl-4">
+          <section class="panel mb-3 mb-xl-4">
+            <div class="panel-head"><h2>Application Status</h2></div>
+            <div class="panel-body">
+              {% for item in status_summary %}
+                <div class="status-row">
+                  <div class="status-row-head">
+                    <span><i class="dot dot-{{ item.css_class }}"></i>{{ item.label }}</span>
+                    <strong>{{ item.count }}</strong>
+                  </div>
+                  <div class="progress" role="progressbar" aria-label="{{ item.label }}"
+                       aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ item.percentage }}">
+                    <div class="progress-bar bar-{{ item.css_class }}" style="width: {{ item.percentage }}%"></div>
+                  </div>
+                </div>
+              {% endfor %}
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head"><h2>Quick Actions</h2></div>
+            <div class="panel-body quick-actions">
+              <a class="btn btn-action btn-action-primary" href="{{ url_for('admin_students') }}"><i class="bi bi-person-plus"></i>Manage Students</a>
+              <a class="btn btn-action" href="{{ url_for('admin_companies') }}"><i class="bi bi-building-add"></i>Manage Companies</a>
+              <a class="btn btn-action" href="{{ url_for('admin_internship_create') }}"><i class="bi bi-plus-circle"></i>Post Internship</a>
+              <a class="btn btn-action" href="{{ url_for('admin_applications') }}"><i class="bi bi-list-check"></i>Review Applications</a>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

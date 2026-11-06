@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Internship Details</title>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<style>body{background:#f3f6fb;color:#142b50}.wrap{max-width:1050px;margin:30px auto;padding:0 16px}.panel{background:#fff;border:1px solid #d9e3f1;border-radius:12px;padding:20px;margin-bottom:16px}.muted{color:#64748b;font-size:13px}.pill{display:inline-block;padding:5px 9px;border-radius:20px;background:#e9f1fc;font-size:12px;margin:3px}</style></head><body>
+<div class="wrap"><a href="{{ url_for('admin_internships') }}">← Back to Internships</a>
+<div class="d-flex justify-content-between align-items-start mt-2 mb-3"><div><h2>{{ opportunity.title }}</h2><p class="muted mb-0">{{ opportunity.company_name }} · {{ opportunity.location or 'Location not specified' }}</p></div><a class="btn btn-primary" href="{{ url_for('admin_internship_edit',opportunity_id=opportunity.opportunity_id) }}">Edit Internship</a></div>
+<div class="row g-3 mb-3">
+{% for label,value in [('Status',opportunity.status|title),('Applications',opportunity.application_count),('Minimum CGPA',opportunity.minimum_cgpa),('Deadline',opportunity.application_deadline.strftime('%d %b %Y'))] %}<div class="col-6 col-lg-3"><div class="panel mb-0"><div class="muted">{{ label }}</div><strong>{{ value }}</strong></div></div>{% endfor %}
+</div>
+<section class="panel"><h5>Description</h5><p class="mb-0">{{ opportunity.description }}</p></section>
+<section class="panel"><h5>Eligibility</h5><p class="mb-1">Graduation year: {{ opportunity.minimum_graduation_year or 'Any' }} – {{ opportunity.maximum_graduation_year or 'Any' }}</p><p class="mb-1">Departments: {% if opportunity_departments %}{% for d in opportunity_departments %}<span class="pill">{{ d.department_name }} ({{ d.department_code }})</span>{% endfor %}{% else %}<strong>All departments</strong>{% endif %}</p></section>
+<section class="panel"><h5>Configured Skills</h5>{% for s in opportunity_skills %}<span class="pill">{{ s.skill_name }} · {{ s.skill_type|title }} · weight {{ s.weight }}</span>{% else %}<p class="muted">No skills configured.</p>{% endfor %}</section>
+<section class="panel"><h5>Recent Applications</h5><div class="table-responsive"><table class="table"><thead><tr><th>Student</th><th>Email</th><th>Applied</th><th>Status</th><th></th></tr></thead><tbody>{% for a in recent_applications %}<tr><td>{{ a.student_name }}</td><td>{{ a.student_email }}</td><td>{{ a.application_date.strftime('%d %b %Y') }}</td><td>{{ a.status|replace('_',' ')|title }}</td><td><a href="{{ url_for('admin_application_detail',application_id=a.application_id) }}">Review</a></td></tr>{% else %}<tr><td colspan="5" class="muted">No applications yet.</td></tr>{% endfor %}</tbody></table></div></section>
+</div></body></html>

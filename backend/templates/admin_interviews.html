@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Interview Management | Campus Placement Portal</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_dashboard.css') }}">
+</head>
+<body>
+<div class="container-fluid py-4 px-3 px-lg-4">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <div>
+      <a href="{{ url_for('admin_dashboard') }}" class="text-decoration-none small">
+        <i class="bi bi-arrow-left"></i> Back to dashboard
+      </a>
+      <h1 class="h3 mt-2 mb-1">Interview Management</h1>
+      <p class="text-secondary mb-0">Schedule interviews and record outcomes for shortlisted applications.</p>
+    </div>
+    <a href="{{ url_for('logout') }}" class="btn btn-outline-secondary"><i class="bi bi-box-arrow-right me-1"></i>Logout</a>
+  </div>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      {% for category, message in messages %}
+        <div class="alert alert-{{ 'danger' if category == 'danger' else category }} alert-dismissible fade show" role="alert">
+          {{ message }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+      {% endfor %}
+    {% endif %}
+  {% endwith %}
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3"><div class="card h-100 shadow-sm border-0"><div class="card-body"><div class="text-secondary small">Total Interviews</div><div class="fs-3 fw-semibold">{{ stats.total or 0 }}</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100 shadow-sm border-0"><div class="card-body"><div class="text-secondary small">Pending</div><div class="fs-3 fw-semibold">{{ stats.pending or 0 }}</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100 shadow-sm border-0"><div class="card-body"><div class="text-secondary small">Passed</div><div class="fs-3 fw-semibold">{{ stats.passed or 0 }}</div></div></div></div>
+    <div class="col-6 col-lg-3"><div class="card h-100 shadow-sm border-0"><div class="card-body"><div class="text-secondary small">Failed</div><div class="fs-3 fw-semibold">{{ stats.failed or 0 }}</div></div></div></div>
+  </div>
+
+  <section class="card shadow-sm border-0 mb-4">
+    <div class="card-header bg-white py-3"><h2 class="h5 mb-0">Schedule a New Interview</h2></div>
+    <div class="card-body">
+      {% if shortlisted_applications %}
+      <form method="POST" action="{{ url_for('admin_interviews') }}" class="row g-3">
+        <div class="col-12 col-lg-5">
+          <label class="form-label" for="application_id">Shortlisted Application</label>
+          <select class="form-select" id="application_id" name="application_id" required>
+            <option value="">Select student and internship</option>
+            {% for item in shortlisted_applications %}
+            <option value="{{ item.application_id }}">#{{ item.application_id }} · {{ item.student_name }} — {{ item.opportunity_title }} ({{ item.company_name }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-6 col-lg-2">
+          <label class="form-label" for="round_number">Round</label>
+          <input class="form-control" type="number" id="round_number" name="round_number" min="1" max="20" value="1" required>
+        </div>
+        <div class="col-6 col-lg-5">
+          <label class="form-label" for="interview_datetime">Date and Time</label>
+          <input class="form-control" type="datetime-local" id="interview_datetime" name="interview_datetime" required>
+        </div>
+        <div class="col-12 col-md-4">
+          <label class="form-label" for="interview_mode">Mode</label>
+          <select class="form-select" id="interview_mode" name="interview_mode" required>
+            <option value="">Choose mode</option>
+            <option value="ONLINE">Online</option>
+            <option value="OFFLINE">Offline</option>
+          </select>
+        </div>
+        <div class="col-12 col-md-8">
+          <label class="form-label" for="interview_location">Meeting Link / Venue</label>
+          <input class="form-control" type="text" id="interview_location" name="interview_location" maxlength="200" placeholder="Paste meeting link or enter venue" required>
+        </div>
+        <div class="col-12"><button class="btn btn-primary" type="submit"><i class="bi bi-calendar-plus me-1"></i>Schedule Interview</button></div>
+      </form>
+      {% else %}
+      <p class="text-secondary mb-0">There are no shortlisted applications available for scheduling. Shortlist an application first.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="card shadow-sm border-0">
+    <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <h2 class="h5 mb-0">Scheduled Interviews</h2>
+      <span class="text-secondary small">Latest 300 records</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+          <tr><th>Student / Internship</th><th>Round</th><th>Date &amp; Time</th><th>Mode / Venue</th><th>Result &amp; Feedback</th><th>Action</th></tr>
+        </thead>
+        <tbody>
+        {% for item in interviews %}
+          <tr>
+            <td>
+              <div class="fw-semibold">{{ item.student_name }}</div>
+              <div class="small text-secondary">{{ item.opportunity_title }} · {{ item.company_name }}</div>
+              <div class="small text-secondary">Application #{{ item.application_id }}</div>
+            </td>
+            <td>{{ item.round_number }}</td>
+            <td>{{ item.interview_datetime.strftime('%d %b %Y, %I:%M %p') if item.interview_datetime else '—' }}</td>
+            <td><span class="badge text-bg-light">{{ item.interview_mode }}</span><div class="small text-break mt-1">{{ item.interview_location or '—' }}</div></td>
+            <td style="min-width:260px">
+              <form method="POST" action="{{ url_for('admin_interview_update', interview_id=item.interview_id) }}">
+                <label class="visually-hidden" for="result-{{ item.interview_id }}">Result</label>
+                <select class="form-select form-select-sm mb-2" id="result-{{ item.interview_id }}" name="result" required>
+                  {% for result in interview_results %}
+                  <option value="{{ result }}" {% if item.result == result %}selected{% endif %}>{{ result|title }}</option>
+                  {% endfor %}
+                </select>
+                <label class="visually-hidden" for="feedback-{{ item.interview_id }}">Feedback</label>
+                <textarea class="form-control form-control-sm" id="feedback-{{ item.interview_id }}" name="feedback" rows="2" maxlength="5000" placeholder="Interviewer feedback">{{ item.feedback or '' }}</textarea>
+                <button class="btn btn-sm btn-outline-primary mt-2" type="submit">Save result</button>
+              </form>
+            </td>
+            <td><span class="badge {% if item.result == 'PASSED' %}text-bg-success{% elif item.result == 'FAILED' %}text-bg-danger{% else %}text-bg-warning{% endif %}">{{ item.result|title }}</span></td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6" class="text-center text-secondary py-5">No interviews scheduled yet.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
