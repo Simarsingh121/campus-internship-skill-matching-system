@@ -1,0 +1,1089 @@
+diff --git a/backend/app.py b/backend/app.py
+index 9362dfd..e8e03c3 100644
+--- a/backend/app.py
++++ b/backend/app.py
+@@ -5,6 +5,7 @@ from mysql.connector import Error
+ from dotenv import load_dotenv
+ import os
+ import re
++import logging
+ from io import BytesIO
+ from flask import send_file
+ import hashlib
+@@ -13,6 +14,19 @@ from datetime import date, datetime
+ import resume_parser
+ from skill_extractor import extract_skills
+ 
++# TF-IDF text similarity is an optional, informational feature. If scikit-learn
++# (or one of its dependencies) is missing or broken, the rest of the application
++# must keep working, so a failed import disables only the similarity score
++# instead of stopping app start-up.
++try:
++    from recommendation_model import compute_similarity_scores
++except Exception as _text_similarity_import_error:  # ImportError or a broken binary dependency
++    compute_similarity_scores = None
++    logging.getLogger(__name__).warning(
++        "Text similarity disabled: could not import recommendation_model (%s). "
++        "Install scikit-learn to enable it.", _text_similarity_import_error
++    )
++
+ # Load local environment variables before reading application configuration.
+ load_dotenv()
+ 
+@@ -193,6 +207,123 @@ def student_register():
+         connection.close()
+ 
+ 
++# --- TF-IDF text similarity for the student dashboard -----------------------
++# The score is INFORMATIONAL and a SECONDARY ranking tie-breaker only. It is
++# never used for eligibility, never replaces weighted_skill_match_pct, and is
++# not a probability or a selection prediction.
++RESUME_TEXT_CHAR_LIMIT = 20000          # cap on resume characters read per request
++TEXT_SIMILARITY_AS_TIEBREAKER = True    # False = show the score, keep the SQL ordering
++
++
++def _join_text_parts(parts):
++    """Join the non-blank string fragments with newlines (None/blank are skipped)."""
++    return "\n".join(
++        part.strip() for part in parts if isinstance(part, str) and part.strip()
++    )
++
++
++def build_student_text_document(profile_summary, resume_text, skill_names):
++    """Student document = profile summary + current resume text + confirmed skills."""
++    return _join_text_parts([profile_summary, resume_text, ", ".join(skill_names)])
++
++
++def build_internship_text_document(title, description, skill_names):
++    """Internship document = title + description + required/preferred skill names."""
++    return _join_text_parts([title, description, ", ".join(skill_names)])
++
++
++def apply_text_similarity(cursor, student, student_id, opportunities):
++    """
++    Add item['text_similarity_pct'] to every dashboard opportunity.
++
++    * Value is a 0-100 float, or None when no score could be computed
++      (no student text, scikit-learn missing, or any error below).
++    * Uses the caller's cursor; the caller closes it. Exactly two queries,
++      however many internships are listed (no N+1). Internship titles,
++      descriptions and skill names were already loaded by the dashboard.
++    * Reads only student_skills (confirmed or manual skills). It never reads
++      resume_skills, so unreviewed or rejected detections are never used.
++    * Never changes eligibility fields or weighted_skill_match_pct.
++    * On success only, re-orders ties: eligible first, then weighted skill match
++      (both exactly as the SQL ORDER BY), then text similarity. The sort is
++      stable, so remaining ties keep the SQL deadline order.
++    * Never raises: failures are logged and the dashboard renders as before.
++    """
++    for item in opportunities:
++        item["text_similarity_pct"] = None
++    if not opportunities or compute_similarity_scores is None:
++        return
++
++    try:
++        # Query 1: only THIS student's current, successfully parsed resume.
++        # Only the first RESUME_TEXT_CHAR_LIMIT characters are read; the file
++        # itself (file_data) is never loaded.
++        cursor.execute(
++            """
++            SELECT LEFT(extracted_text, %s) AS resume_text
++            FROM resumes
++            WHERE student_id = %s
++              AND is_current = TRUE
++              AND parse_status = 'PROCESSED'
++            LIMIT 1
++            """,
++            (RESUME_TEXT_CHAR_LIMIT, student_id)
++        )
++        resume_rows = cursor.fetchall()
++        resume_text = resume_rows[0]["resume_text"] if resume_rows else None
++
++        # Query 2: confirmed/manual skills only.
++        cursor.execute(
++            """
++            SELECT sk.skill_name
++            FROM student_skills ss
++            JOIN skills sk ON sk.skill_id = ss.skill_id
++            WHERE ss.student_id = %s
++              AND ss.verified_source IN ('RESUME_CONFIRMED', 'MANUAL')
++            ORDER BY sk.skill_name
++            """,
++            (student_id,)
++        )
++        student_skill_names = [row["skill_name"] for row in cursor.fetchall()]
++
++        student_document = build_student_text_document(
++            student.get("profile_summary"), resume_text, student_skill_names
++        )
++        if not student_document:
++            return  # nothing to compare: leave every score as None
++
++        # matched + missing required + missing preferred = every required or
++        # preferred skill of the internship (already built by the dashboard).
++        internship_documents = [
++            build_internship_text_document(
++                item["title"],
++                item.get("description"),
++                item["matched_skills"]
++                + item["missing_required_skills"]
++                + item["missing_preferred_skills"],
++            )
++            for item in opportunities
++        ]
++
++        scores = compute_similarity_scores(student_document, internship_documents)
++        for item, score in zip(opportunities, scores):
++            item["text_similarity_pct"] = float(score)
++
++        if TEXT_SIMILARITY_AS_TIEBREAKER:
++            # Same first two keys as the SQL ORDER BY; text similarity third.
++            # sorted() + slice assignment: the list is replaced only if the
++            # whole sort succeeds.
++            opportunities[:] = sorted(opportunities, key=lambda item: (
++                0 if item["is_eligible"] == 1 else 1,
++                -(item["weighted_skill_match_pct"] or 0),
++                -(item["text_similarity_pct"] or 0),
++            ))
++    except Exception:
++        app.logger.exception("Text similarity failed for student_id=%s", student_id)
++        for item in opportunities:
++            item["text_similarity_pct"] = None
++
++
+ @app.route("/student/dashboard")
+ def student_dashboard():
+     if "user_id" not in session or session.get("role") != "STUDENT":
+@@ -313,7 +444,7 @@ def student_dashboard():
+         # existing eligibility and weighted-skill-match calculation.
+         cursor.execute(
+             """
+-            SELECT o.opportunity_id, o.title, o.location,
++            SELECT o.opportunity_id, o.title, o.description, o.location,
+                    o.minimum_compensation, o.maximum_compensation,
+                    o.compensation_period, o.minimum_cgpa,
+                    o.minimum_graduation_year, o.maximum_graduation_year,
+@@ -403,6 +534,9 @@ def student_dashboard():
+                 reasons.append("Eligibility data unavailable")
+             item["eligibility_reasons"] = reasons
+ 
++        # Secondary, informational TF-IDF score (never affects eligibility).
++        apply_text_similarity(cursor, student, student_id, opportunities)
++
+         stats = {
+             "applications": application_total,
+             "under_review": under_review,
+diff --git a/backend/recommendation_model.py b/backend/recommendation_model.py
+new file mode 100644
+index 0000000..448cec5
+--- /dev/null
++++ b/backend/recommendation_model.py
+@@ -0,0 +1,183 @@
++"""
++recommendation_model.py
++=======================
++Standalone TF-IDF + cosine similarity text-matching engine.
++
++What this module does
++---------------------
++Given ONE student text document and a LIST of internship text documents, it
++returns one text-similarity score (0 to 100) per internship, in the same order
++as the input list.
++
++What this score is NOT
++----------------------
++The score is a measure of how much vocabulary the two texts share, weighted by
++how distinctive each word is. It is NOT a probability, NOT a selection
++prediction, and NOT a statement about whether a student will be hired or is
++eligible. Eligibility and rule-based skill matching are handled elsewhere in
++the application and are deliberately untouched by this module.
++
++Design rules
++------------
++* Pure text in, plain Python numbers out.
++* No Flask, no MySQL, no file or network access, no random numbers.
++* No training data: TF-IDF statistics are computed on the fly from the
++  documents passed in on each call.
++
++Public API
++----------
++    compute_similarity_scores(student_text, internship_texts) -> list[float]
++"""
++
++from sklearn.feature_extraction.text import TfidfVectorizer
++from sklearn.metrics.pairwise import cosine_similarity
++
++# --- Vectorizer settings (kept as constants so they are easy to find/tune) ---
++# Common English words ("the", "and", "with", ...) carry no matching signal.
++STOP_WORDS = "english"
++# (1, 1) = single words only. (1, 2) would also use two-word phrases.
++NGRAM_RANGE = (1, 1)
++# Number of decimal places in the returned 0-100 score.
++SCORE_DECIMALS = 2
++
++
++def _clean_text(value):
++    """
++    Convert any input value into a safe string.
++
++    * ``None`` (e.g. a NULL database column) becomes ``""``.
++    * Non-string values become ``""`` rather than crashing the whole batch.
++    * Strings are stripped of leading/trailing whitespace.
++
++    Lower-casing and punctuation handling are done later by TfidfVectorizer.
++    """
++    if not isinstance(value, str):
++        return ""
++    return value.strip()
++
++
++def _build_vectorizer():
++    """
++    Create a fresh TfidfVectorizer.
++
++    A new instance is created on every call because TF-IDF statistics (the
++    vocabulary and IDF weights) depend on the documents being compared. Nothing
++    is learned or stored between calls.
++
++    Settings:
++      * lowercase=True      -> "Python" and "python" are the same word.
++      * stop_words          -> common English filler words are removed.
++      * smooth_idf=True     -> idf = ln((1 + n) / (1 + df)) + 1, which avoids
++                               division by zero and never gives a word a
++                               weight of exactly 0.
++      * norm="l2"           -> every document vector is scaled to length 1.
++    """
++    return TfidfVectorizer(
++        lowercase=True,
++        stop_words=STOP_WORDS,
++        ngram_range=NGRAM_RANGE,
++        smooth_idf=True,
++        norm="l2",
++    )
++
++
++def _to_score(cosine_value):
++    """
++    Convert a cosine similarity (0.0 to 1.0) to a 0-100 score.
++
++    The value is clamped first because floating-point arithmetic can produce
++    results such as 1.0000000000000002 for identical documents.
++    """
++    clamped = min(max(float(cosine_value), 0.0), 1.0)
++    return round(clamped * 100.0, SCORE_DECIMALS)
++
++
++def compute_similarity_scores(student_text, internship_texts):
++    """
++    Score how textually similar a student document is to each internship document.
++
++    Parameters
++    ----------
++    student_text : str | None
++        One text document describing the student (e.g. skills, interests,
++        project/resume text). ``None`` or non-string input is treated as empty.
++    internship_texts : list[str | None] | None
++        One text document per internship (e.g. title + description + required
++        skills). ``None`` is treated as an empty list. Individual entries that
++        are ``None``/non-string/blank are treated as empty text.
++
++    Returns
++    -------
++    list[float]
++        One score per internship, in the SAME ORDER and with the SAME LENGTH as
++        ``internship_texts``. Each score is between 0.0 and 100.0.
++        A score of 0.0 means "no usable shared vocabulary", which includes the
++        cases where the student text, or that internship's text, is empty or
++        made up only of stop words.
++
++    Raises
++    ------
++    TypeError
++        If ``internship_texts`` is a single string (or bytes) instead of a list
++        of documents. Iterating over a string would silently treat every
++        character as a document, so this is rejected explicitly.
++
++    Notes
++    -----
++    TF-IDF weights are computed from the student document plus the internship
++    documents passed in this call. Therefore the same student/internship pair
++    can receive a slightly different score if the surrounding set of
++    internships changes. Scores are best used to compare internships within one
++    call, not as absolute values across different calls.
++    """
++    # ---- 1. Validate and normalise the inputs -----------------------------
++    if internship_texts is None:
++        return []
++    if isinstance(internship_texts, (str, bytes)):
++        raise TypeError(
++            "internship_texts must be a list of strings, not a single string."
++        )
++
++    internships = [_clean_text(text) for text in internship_texts]
++    scores = [0.0] * len(internships)  # default: 0.0 for every internship
++    if not internships:
++        return scores  # empty list -> empty result
++
++    student = _clean_text(student_text)
++
++    # ---- 2. Find which documents have at least one usable word ------------
++    # The analyzer applies the SAME lower-casing, tokenising and stop-word
++    # removal that the vectorizer will use. A document that produces zero
++    # tokens (empty, punctuation only, or only stop words) cannot be vectorised
++    # and would make scikit-learn raise "empty vocabulary", so it is detected
++    # here and simply keeps its default score of 0.0.
++    vectorizer = _build_vectorizer()
++    analyzer = vectorizer.build_analyzer()
++
++    if not analyzer(student):
++        return scores  # nothing to match against -> all zeros
++
++    usable_positions = [
++        position for position, text in enumerate(internships) if analyzer(text)
++    ]
++    if not usable_positions:
++        return scores  # no internship has usable text -> all zeros
++
++    # ---- 3. Build TF-IDF vectors ------------------------------------------
++    # Row 0 is the student; rows 1..k are the usable internships. IDF is
++    # learned from this small corpus, so words appearing in many of these
++    # documents are weighted down and rarer, more distinctive words are
++    # weighted up.
++    corpus = [student] + [internships[position] for position in usable_positions]
++    tfidf_matrix = vectorizer.fit_transform(corpus)
++
++    # ---- 4. Cosine similarity: student row vs. every internship row -------
++    student_vector = tfidf_matrix[0]
++    internship_vectors = tfidf_matrix[1:]
++    similarities = cosine_similarity(student_vector, internship_vectors).ravel()
++
++    # ---- 5. Put each score back at its ORIGINAL input position ------------
++    for similarity, position in zip(similarities, usable_positions):
++        scores[position] = _to_score(similarity)
++
++    return scores
+diff --git a/backend/requirements.txt b/backend/requirements.txt
+index 6142f7d..782cbc1 100644
+--- a/backend/requirements.txt
++++ b/backend/requirements.txt
+@@ -10,5 +10,6 @@ mysql-connector-python==26.10.0
+ pypdf==6.21.4
+ python-docx==1.2.0
+ python-dotenv==1.2.4
++scikit-learn==1.9.1
+ typing_extensions==4.16.0
+ Werkzeug==3.1.9
+diff --git a/backend/templates/student_dashboard.html b/backend/templates/student_dashboard.html
+index 13b58bc..d61b232 100644
+--- a/backend/templates/student_dashboard.html
++++ b/backend/templates/student_dashboard.html
+@@ -264,7 +264,7 @@
+       <section class="card">
+         <div class="card-head">
+           <h3 class="section-title">Recommended Internships</h3>
+-          <span class="muted small">Ranked by eligibility and skill match</span>
++          <span class="muted small">Ranked by eligibility and skill match{% if opportunities and opportunities[0].text_similarity_pct is not none %}; text similarity breaks ties{% endif %}</span>
+         </div>
+         <div class="opportunity-list">
+           {% for item in opportunities %}
+@@ -289,6 +289,12 @@
+               <div class="match-track" role="progressbar" aria-label="Weighted skill match" aria-valuenow="{{ item.match_percentage }}" aria-valuemin="0" aria-valuemax="100">
+                 <div class="match-fill" style="width: {{ [item.match_percentage, 100]|min }}%;"></div>
+               </div>
++              {% if item.text_similarity_pct is not none %}
++                <div class="match-row">
++                  <span class="match-label" title="How closely the wording of your profile, resume and confirmed skills overlaps with this internship. It is informational and does not affect eligibility.">Text similarity (informational)</span>
++                  <span class="match-value">{{ item.text_similarity_pct|round(1) }}%</span>
++                </div>
++              {% endif %}
+ 
+               <div class="skill-line">
+                 <strong>Matched skills:</strong>
+diff --git a/backend/test_dashboard_similarity.py b/backend/test_dashboard_similarity.py
+new file mode 100644
+index 0000000..bfeabcd
+--- /dev/null
++++ b/backend/test_dashboard_similarity.py
+@@ -0,0 +1,499 @@
++"""
++Run from the backend folder:
++    python -m unittest test_dashboard_similarity -v
++
++These tests do NOT connect to MySQL. A small fake cursor stands in for the
++database and returns hand-written rows, so they check how app.py USES the
++database results (ordering, eligibility, query count, error handling) and how
++the real student_dashboard.html template renders them.
++
++They cannot prove that the SQL text itself runs on MySQL 8.4. That needs a
++manual run against the real database (see the steps in the hand-over notes).
++"""
++import ast
++import copy
++import inspect
++import os
++import sys
++import types
++import unittest
++from datetime import date, timedelta
++from decimal import Decimal
++from unittest import mock
++
++# app.py refuses to start without a SECRET_KEY. setdefault keeps a real one if
++# backend/.env already provides it.
++os.environ.setdefault("SECRET_KEY", "test-only-secret-key")
++
++# db.py imports mysql.connector at import time. If the connector is not
++# installed in the environment running the tests, register a tiny stand-in so
++# app.py can still be imported. It is never used to connect to anything.
++try:
++    import mysql.connector  # noqa: F401
++except ImportError:
++    _mysql = types.ModuleType("mysql")
++    _connector = types.ModuleType("mysql.connector")
++    _connector.Error = type("Error", (Exception,), {})
++    _connector.connect = lambda *a, **k: None
++    _mysql.connector = _connector
++    sys.modules["mysql"] = _mysql
++    sys.modules["mysql.connector"] = _connector
++
++import app as dashboard_app  # noqa: E402  (the backend/app.py module)
++
++STUDENT_PROFILE = "MCA student interested in data analysis and machine learning."
++STUDENT_RESUME = (
++    "Built data analysis projects in Python and SQL using pandas. "
++    "Trained machine learning models and wrote reports."
++)
++DATA_TEXT = "Data Analyst Intern. Analyse datasets with Python and SQL and build machine learning models."
++WEB_TEXT = "Frontend Developer Intern. Build responsive websites with HTML, CSS and JavaScript."
++HOTEL_TEXT = "Hospitality Intern. Assist catering staff and coordinate banquet events."
++
++
++def make_item(opportunity_id, title, description, is_eligible, weighted,
++              matched=(), missing_required=(), missing_preferred=()):
++    """One dashboard row, shaped like the dict student_dashboard() builds."""
++    return {
++        "opportunity_id": opportunity_id,
++        "title": title,
++        "description": description,
++        "is_eligible": is_eligible,
++        "weighted_skill_match_pct": weighted,
++        "matched_skills": list(matched),
++        "missing_required_skills": list(missing_required),
++        "missing_preferred_skills": list(missing_preferred),
++        "eligible": bool(is_eligible),
++        "match_percentage": round(float(weighted or 0), 1),
++        "eligibility_reasons": [] if is_eligible else ["Missing required skills"],
++    }
++
++
++class FakeCursor:
++    """Minimal stand-in for a mysql-connector dictionary cursor (helper tests)."""
++
++    def __init__(self, resume_text=None, skills=(), fail_on=None):
++        self.resume_text = resume_text
++        self.skills = list(skills)
++        self.fail_on = fail_on
++        self.executed = []          # list of (sql, params)
++        self._rows = []
++
++    def execute(self, sql, params=None):
++        self.executed.append((sql, params))
++        if self.fail_on and self.fail_on in sql:
++            raise RuntimeError("simulated database failure")
++        if "FROM resumes" in sql:
++            self._rows = [] if self.resume_text is None else [{"resume_text": self.resume_text}]
++        elif "FROM student_skills" in sql:
++            self._rows = [{"skill_name": name} for name in self.skills]
++        else:
++            raise AssertionError("Unexpected query from apply_text_similarity: " + sql)
++
++    def fetchall(self):
++        return self._rows
++
++    def all_sql(self):
++        return "\n".join(sql for sql, _ in self.executed)
++
++
++def run_helper(items, cursor=None, student=None):
++    cursor = cursor or FakeCursor(resume_text=STUDENT_RESUME, skills=["Python", "SQL"])
++    student = student if student is not None else {"profile_summary": STUDENT_PROFILE}
++    dashboard_app.apply_text_similarity(cursor, student, 7, items)
++    return cursor
++
++
++def titles(items):
++    return [item["title"] for item in items]
++
++
++class ApplyTextSimilarityTests(unittest.TestCase):
++    def sample_items(self):
++        return [
++            make_item(1, "Web", WEB_TEXT, 1, Decimal("50.00")),
++            make_item(2, "Data", DATA_TEXT, 1, Decimal("50.00")),
++            make_item(3, "Hotel", HOTEL_TEXT, 1, Decimal("50.00")),
++        ]
++
++    # --- scores -----------------------------------------------------------
++    def test_every_item_gets_a_score_in_range(self):
++        items = self.sample_items()
++        run_helper(items)
++        for item in items:
++            self.assertIsInstance(item["text_similarity_pct"], float)
++            self.assertTrue(0.0 <= item["text_similarity_pct"] <= 100.0)
++
++    def test_related_internship_scores_higher_than_unrelated(self):
++        items = self.sample_items()
++        run_helper(items)
++        by_title = {i["title"]: i["text_similarity_pct"] for i in items}
++        self.assertGreater(by_title["Data"], by_title["Web"])
++        self.assertEqual(by_title["Hotel"], 0.0)
++
++    # --- eligibility is untouched ----------------------------------------
++    def test_eligibility_and_skill_match_fields_are_never_modified(self):
++        items = [
++            make_item(1, "Data", DATA_TEXT, 1, Decimal("80.00")),
++            make_item(2, "Web", WEB_TEXT, 0, Decimal("90.00"), missing_required=["React"]),
++            make_item(3, "Hotel", HOTEL_TEXT, None, None),
++        ]
++        before = {i["opportunity_id"]: copy.deepcopy(i) for i in items}
++        run_helper(items)
++        protected = ("is_eligible", "eligible", "eligibility_reasons",
++                     "weighted_skill_match_pct", "match_percentage",
++                     "matched_skills", "missing_required_skills", "missing_preferred_skills")
++        for item in items:
++            for key in protected:
++                self.assertEqual(item[key], before[item["opportunity_id"]][key], key)
++
++    def test_ineligible_internship_never_outranks_eligible_one(self):
++        # The ineligible internship has the BEST text match and the highest skill %.
++        items = [
++            make_item(1, "Hotel", HOTEL_TEXT, 1, Decimal("10.00")),
++            make_item(2, "Perfect text", STUDENT_RESUME, 0, Decimal("99.00"),
++                      missing_required=["Docker"]),
++        ]
++        run_helper(items)
++        self.assertEqual(titles(items), ["Hotel", "Perfect text"])
++        self.assertEqual(items[1]["is_eligible"], 0)
++        self.assertFalse(items[1]["eligible"])
++        self.assertGreater(items[1]["text_similarity_pct"], items[0]["text_similarity_pct"])
++
++    def test_unavailable_eligibility_stays_after_eligible_items(self):
++        items = [
++            make_item(1, "Hotel", HOTEL_TEXT, 1, Decimal("0.00")),
++            make_item(2, "Data", DATA_TEXT, None, None),
++        ]
++        run_helper(items)
++        self.assertEqual(titles(items), ["Hotel", "Data"])
++
++    # --- ordering ---------------------------------------------------------
++    def test_similarity_only_breaks_ties_in_skill_match(self):
++        items = [
++            make_item(1, "Hotel tie", HOTEL_TEXT, 1, Decimal("50.00")),
++            make_item(2, "Data tie", DATA_TEXT, 1, Decimal("50.00")),
++            make_item(3, "High skill", HOTEL_TEXT, 1, Decimal("60.00")),
++            make_item(4, "Low skill", STUDENT_RESUME, 1, Decimal("40.00")),
++        ]
++        run_helper(items)
++        # Skill match decides first: 60, then the 50/50 tie (text decides), then 40,
++        # even though "Low skill" has the best text similarity of all.
++        self.assertEqual(titles(items), ["High skill", "Data tie", "Hotel tie", "Low skill"])
++
++    def test_full_ties_keep_the_sql_deadline_order(self):
++        # Identical title + description + skills -> identical similarity, so the
++        # original (deadline) order must survive. Items are told apart by id.
++        items = [make_item(n, "Data Intern", DATA_TEXT, 1, Decimal("50.00")) for n in (11, 12, 13)]
++        run_helper(items)
++        self.assertEqual(len({i["text_similarity_pct"] for i in items}), 1)
++        self.assertEqual([i["opportunity_id"] for i in items], [11, 12, 13])
++
++    def test_switch_off_shows_scores_but_keeps_sql_order(self):
++        items = self.sample_items()           # SQL order: Web, Data, Hotel
++        with mock.patch.object(dashboard_app, "TEXT_SIMILARITY_AS_TIEBREAKER", False):
++            run_helper(items)
++        self.assertEqual(titles(items), ["Web", "Data", "Hotel"])
++        self.assertTrue(all(i["text_similarity_pct"] is not None for i in items))
++
++    # --- queries ----------------------------------------------------------
++    def test_exactly_two_queries_regardless_of_internship_count(self):
++        for count in (1, 5, 60):
++            items = [make_item(n, f"Job {n}", DATA_TEXT, 1, Decimal("10.00")) for n in range(count)]
++            cursor = run_helper(items)
++            self.assertEqual(len(cursor.executed), 2, f"{count} internships")
++
++    def test_no_queries_for_an_empty_list(self):
++        cursor = run_helper([])
++        self.assertEqual(cursor.executed, [])
++
++    def test_unconfirmed_resume_detections_are_never_read(self):
++        cursor = run_helper(self.sample_items())
++        sql = cursor.all_sql()
++        self.assertNotIn("resume_skills", sql)
++        self.assertIn("FROM student_skills", sql)
++        self.assertIn("'RESUME_CONFIRMED', 'MANUAL'", sql)
++        # Check the function's code (not its docstring, which names the table
++        # precisely to say it is never read).
++        function = ast.parse(inspect.getsource(dashboard_app.apply_text_similarity)).body[0]
++        code_without_docstring = "\n".join(ast.unparse(node) for node in function.body[1:])
++        self.assertNotIn("resume_skills", code_without_docstring)
++
++    def test_resume_query_is_scoped_to_this_students_current_processed_resume(self):
++        cursor = run_helper(self.sample_items())
++        resume_sql, resume_params = cursor.executed[0]
++        self.assertIn("student_id = %s", resume_sql)
++        self.assertIn("is_current = TRUE", resume_sql)
++        self.assertIn("parse_status = 'PROCESSED'", resume_sql)
++        self.assertNotIn("file_data", resume_sql)
++        self.assertEqual(resume_params, (dashboard_app.RESUME_TEXT_CHAR_LIMIT, 7))
++        _, skill_params = cursor.executed[1]
++        self.assertEqual(skill_params, (7,))
++
++    # --- safe handling of missing / empty data ---------------------------
++    def test_missing_resume_still_scores_from_profile_and_skills(self):
++        items = self.sample_items()
++        run_helper(items, cursor=FakeCursor(resume_text=None, skills=["Python", "SQL"]))
++        self.assertTrue(all(i["text_similarity_pct"] is not None for i in items))
++        self.assertGreater(
++            next(i for i in items if i["title"] == "Data")["text_similarity_pct"], 0.0)
++
++    def test_blank_resume_text_is_treated_as_missing(self):
++        items = self.sample_items()
++        run_helper(items, cursor=FakeCursor(resume_text="   \n ", skills=["Python"]))
++        self.assertTrue(all(i["text_similarity_pct"] is not None for i in items))
++
++    def test_no_student_text_at_all_leaves_scores_none_and_order_unchanged(self):
++        items = self.sample_items()
++        run_helper(items, cursor=FakeCursor(resume_text=None, skills=[]),
++                   student={"profile_summary": None})
++        self.assertEqual(titles(items), ["Web", "Data", "Hotel"])
++        self.assertTrue(all(i["text_similarity_pct"] is None for i in items))
++
++    def test_internship_with_empty_description_and_no_skills(self):
++        items = [make_item(1, "Data", None, 1, None), make_item(2, "Web", "", 1, None)]
++        run_helper(items)
++        self.assertTrue(all(isinstance(i["text_similarity_pct"], float) for i in items))
++
++    # --- failures never break the dashboard ------------------------------
++    def test_library_missing_disables_similarity_without_error(self):
++        items = self.sample_items()
++        with mock.patch.object(dashboard_app, "compute_similarity_scores", None):
++            cursor = run_helper(items)
++        self.assertEqual(cursor.executed, [])      # not even a query is wasted
++        self.assertEqual(titles(items), ["Web", "Data", "Hotel"])
++        self.assertTrue(all(i["text_similarity_pct"] is None for i in items))
++
++    def test_database_error_is_swallowed_and_logged(self):
++        items = self.sample_items()
++        before = copy.deepcopy(items)
++        with self.assertLogs(dashboard_app.app.logger, level="ERROR"):
++            run_helper(items, cursor=FakeCursor(skills=["Python"], fail_on="FROM student_skills"))
++        self.assertEqual(titles(items), titles(before))
++        self.assertTrue(all(i["text_similarity_pct"] is None for i in items))
++
++    def test_model_error_is_swallowed_and_logged(self):
++        items = self.sample_items()
++        with mock.patch.object(dashboard_app, "compute_similarity_scores",
++                               side_effect=ValueError("boom")):
++            with self.assertLogs(dashboard_app.app.logger, level="ERROR"):
++                run_helper(items)
++        self.assertEqual(titles(items), ["Web", "Data", "Hotel"])
++        self.assertTrue(all(i["text_similarity_pct"] is None for i in items))
++
++    def test_wrong_length_model_result_cannot_corrupt_the_list(self):
++        items = self.sample_items()
++        with mock.patch.object(dashboard_app, "compute_similarity_scores", return_value=[99.0]):
++            run_helper(items)
++        # zip() stops at the shortest list; the rest stay None and nothing crashes.
++        self.assertEqual(len(items), 3)
++        self.assertEqual([i["text_similarity_pct"] for i in items][1:], [None, None])
++
++
++class TextDocumentBuilderTests(unittest.TestCase):
++    def test_student_document_skips_none_and_blank_parts(self):
++        doc = dashboard_app.build_student_text_document(None, "  ", ["Python", "SQL"])
++        self.assertEqual(doc, "Python, SQL")
++
++    def test_student_document_empty_when_nothing_is_available(self):
++        self.assertEqual(dashboard_app.build_student_text_document(None, None, []), "")
++
++    def test_internship_document_has_title_description_and_skills(self):
++        doc = dashboard_app.build_internship_text_document("Data Intern", "Analyse data", ["Python", "SQL"])
++        self.assertEqual(doc, "Data Intern\nAnalyse data\nPython, SQL")
++
++
++# ---------------------------------------------------------------------------
++# Route-level tests: the real /student/dashboard route and real template, with a
++# fake database connection.
++# ---------------------------------------------------------------------------
++STUDENT_ROW = {
++    "student_id": 7, "registration_no": "MCA2027-01", "department_id": 1,
++    "cgpa": Decimal("8.20"), "graduation_year": 2027, "phone": None,
++    "profile_summary": STUDENT_PROFILE,
++}
++
++
++def dashboard_row(opportunity_id, title, description, days, is_eligible, weighted):
++    """One row as the main dashboard query returns it (SQL order is the caller's job)."""
++    return {
++        "opportunity_id": opportunity_id, "title": title, "description": description,
++        "location": "Remote", "minimum_compensation": None, "maximum_compensation": None,
++        "compensation_period": "UNSPECIFIED", "minimum_cgpa": Decimal("6.00"),
++        "minimum_graduation_year": None, "maximum_graduation_year": None,
++        "application_deadline": date.today() + timedelta(days=days),
++        "company_name": "Acme Ltd", "is_eligible": is_eligible,
++        "cgpa_eligible": 1, "graduation_year_eligible": 1, "department_eligible": 1,
++        "missing_required_skill_count": 0 if is_eligible else 1,
++        "weighted_skill_match_pct": weighted,
++    }
++
++
++class FakeDashboardCursor:
++    """Answers each query the dashboard route runs, by recognising its SQL."""
++
++    def __init__(self, db):
++        self.db = db
++        self._rows = []
++
++    def execute(self, sql, params=None):
++        self.db.executed.append(sql)
++        if self.db.fail_on and self.db.fail_on in sql:
++            raise RuntimeError("simulated database failure")
++        if "FROM students" in sql:
++            self._rows = [dict(self.db.student)] if self.db.student else []
++        elif "FROM resumes" in sql:
++            text = self.db.resume_text
++            self._rows = [] if text is None else [{"resume_text": text}]
++        elif "FROM student_skills ss" in sql:
++            self._rows = [{"skill_name": n} for n in self.db.confirmed_skills]
++        elif "vw_student_opportunity_match" in sql:
++            self._rows = [dict(r) for r in self.db.opportunities]
++        elif "FROM opportunity_skills os" in sql:
++            self._rows = [dict(r) for r in self.db.skill_rows]
++        elif "COUNT(*)" in sql:
++            self._rows = [{"total": len(self.db.opportunities) if "FROM opportunities" in sql else 0}]
++        else:                                   # recent applications, offers
++            self._rows = []
++
++    def fetchone(self):
++        return self._rows[0] if self._rows else None
++
++    def fetchall(self):
++        return self._rows
++
++    def close(self):
++        pass
++
++
++class FakeConnection:
++    def __init__(self, opportunities, skill_rows=(), student=STUDENT_ROW,
++                 resume_text=STUDENT_RESUME, confirmed_skills=("Python", "SQL"), fail_on=None):
++        self.opportunities = list(opportunities)
++        self.skill_rows = list(skill_rows)
++        self.student = student
++        self.resume_text = resume_text
++        self.confirmed_skills = list(confirmed_skills)
++        self.fail_on = fail_on
++        self.executed = []
++
++    def cursor(self, dictionary=False):
++        return FakeDashboardCursor(self)
++
++    def close(self):
++        pass
++
++
++class DashboardRouteTests(unittest.TestCase):
++    def setUp(self):
++        dashboard_app.app.config["TESTING"] = True
++        self.client = dashboard_app.app.test_client()
++        with self.client.session_transaction() as sess:
++            sess["user_id"] = 1
++            sess["role"] = "STUDENT"
++
++    def get_dashboard(self, connection):
++        with mock.patch.object(dashboard_app, "get_db_connection", return_value=connection):
++            return self.client.get("/student/dashboard")
++
++    def sql_order_rows(self):
++        # Rows exactly as the SQL ORDER BY would return them:
++        # eligible first, skill % descending, then earliest deadline.
++        return [
++            dashboard_row(1, "Hospitality Intern", HOTEL_TEXT, 5, 1, Decimal("50.00")),
++            dashboard_row(2, "Data Analyst Intern", DATA_TEXT, 20, 1, Decimal("50.00")),
++            dashboard_row(3, "Frontend Intern", WEB_TEXT, 10, 0, Decimal("90.00")),
++        ]
++
++    def test_dashboard_orders_ties_by_similarity_and_keeps_eligibility(self):
++        connection = FakeConnection(self.sql_order_rows())
++        response = self.get_dashboard(connection)
++        self.assertEqual(response.status_code, 200)
++        html = response.get_data(as_text=True)
++
++        # Tie at 50% skill match: the data internship now comes before the hotel
++        # one although its deadline is later. The ineligible one stays last even
++        # though its skill % is the highest.
++        self.assertLess(html.index("Data Analyst Intern"), html.index("Hospitality Intern"))
++        self.assertLess(html.index("Hospitality Intern"), html.index("Frontend Intern"))
++
++        self.assertEqual(html.count('class="eligibility yes"'), 2)
++        self.assertEqual(html.count('class="eligibility no"'), 1)
++        self.assertEqual(html.count("Text similarity (informational)"), 3)
++        self.assertIn("text similarity breaks ties", html)
++
++    def test_dashboard_makes_a_constant_number_of_extra_queries(self):
++        def run(count):
++            rows = [dashboard_row(n, f"Job {n}", DATA_TEXT, n, 1, Decimal("10.00"))
++                    for n in range(1, count + 1)]
++            connection = FakeConnection(rows)
++            self.assertEqual(self.get_dashboard(connection).status_code, 200)
++            return connection.executed
++
++        few, many = run(3), run(40)
++        self.assertEqual(len(few), len(many))
++        for executed in (few, many):
++            self.assertEqual(sum("FROM resumes" in q for q in executed), 1)
++            self.assertEqual(sum("FROM student_skills ss" in q for q in executed), 1)
++            self.assertFalse(any("resume_skills" in q for q in executed))
++
++    def test_dashboard_still_renders_when_scikit_learn_is_unavailable(self):
++        connection = FakeConnection(self.sql_order_rows())
++        with mock.patch.object(dashboard_app, "compute_similarity_scores", None):
++            response = self.get_dashboard(connection)
++        html = response.get_data(as_text=True)
++        self.assertEqual(response.status_code, 200)
++        self.assertNotIn("Text similarity", html)
++        self.assertNotIn("breaks ties", html)
++        # Original SQL order is preserved.
++        self.assertLess(html.index("Hospitality Intern"), html.index("Data Analyst Intern"))
++        self.assertLess(html.index("Data Analyst Intern"), html.index("Frontend Intern"))
++
++    def test_dashboard_still_renders_when_the_similarity_query_fails(self):
++        connection = FakeConnection(self.sql_order_rows(), fail_on="FROM resumes")
++        with self.assertLogs(dashboard_app.app.logger, level="ERROR"):
++            response = self.get_dashboard(connection)
++        html = response.get_data(as_text=True)
++        self.assertEqual(response.status_code, 200)
++        self.assertNotIn("Text similarity", html)
++        self.assertLess(html.index("Hospitality Intern"), html.index("Data Analyst Intern"))
++        self.assertEqual(html.count('class="eligibility yes"'), 2)
++
++    def test_student_without_resume_profile_or_skills_sees_the_normal_dashboard(self):
++        student = dict(STUDENT_ROW, profile_summary=None)
++        connection = FakeConnection(self.sql_order_rows(), student=student,
++                                    resume_text=None, confirmed_skills=())
++        response = self.get_dashboard(connection)
++        html = response.get_data(as_text=True)
++        self.assertEqual(response.status_code, 200)
++        self.assertNotIn("Text similarity", html)
++        self.assertLess(html.index("Hospitality Intern"), html.index("Data Analyst Intern"))
++
++    def test_no_open_internships(self):
++        response = self.get_dashboard(FakeConnection([]))
++        self.assertEqual(response.status_code, 200)
++        self.assertIn("No open internships are available right now.",
++                      response.get_data(as_text=True))
++
++    def test_student_profile_missing_path_is_unchanged(self):
++        response = self.get_dashboard(FakeConnection([], student=None))
++        self.assertEqual(response.status_code, 200)
++
++    def test_non_student_is_still_redirected_to_login(self):
++        with self.client.session_transaction() as sess:
++            sess["role"] = "ADMIN"
++        response = self.client.get("/student/dashboard")
++        self.assertEqual(response.status_code, 302)
++        self.assertIn("/login", response.headers["Location"])
++
++
++class DependencyRulesTests(unittest.TestCase):
++    def test_requirements_lists_scikit_learn(self):
++        path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "requirements.txt")
++        with open(path, encoding="ascii") as handle:
++            names = [line.split("==")[0].strip().lower() for line in handle if line.strip()]
++        self.assertIn("scikit-learn", names)
++
++
++if __name__ == "__main__":
++    unittest.main()
+diff --git a/backend/test_recommendation_model.py b/backend/test_recommendation_model.py
+new file mode 100644
+index 0000000..9e2c3be
+--- /dev/null
++++ b/backend/test_recommendation_model.py
+@@ -0,0 +1,177 @@
++"""
++Run from the backend folder:
++    python -m unittest test_recommendation_model -v
++
++These tests do not connect to MySQL and do not import Flask. They only
++exercise the TF-IDF + cosine similarity text-matching functions using small,
++hand-written example sentences (no random or fabricated training data).
++"""
++import ast
++import inspect
++import math
++import unittest
++
++import recommendation_model
++from recommendation_model import compute_similarity_scores
++
++STUDENT = (
++    "Computer science student skilled in Python, SQL and machine learning. "
++    "Built data analysis projects using pandas and scikit-learn."
++)
++DATA_INTERNSHIP = (
++    "Data Analyst Intern. Work with Python and SQL to analyse datasets, "
++    "build machine learning models and create reports."
++)
++WEB_INTERNSHIP = (
++    "Frontend Developer Intern. Build responsive websites using HTML, CSS "
++    "and JavaScript with React."
++)
++UNRELATED_INTERNSHIP = (
++    "Hospitality Intern. Assist catering staff, manage guest bookings and "
++    "coordinate banquet events."
++)
++
++
++class NormalMatchingTests(unittest.TestCase):
++    def test_related_internship_scores_high_and_in_range(self):
++        scores = compute_similarity_scores(STUDENT, [DATA_INTERNSHIP, UNRELATED_INTERNSHIP])
++        self.assertGreater(scores[0], 20.0)
++        self.assertTrue(all(0.0 <= s <= 100.0 for s in scores))
++
++    def test_identical_text_scores_100(self):
++        scores = compute_similarity_scores("python sql analytics", ["python sql analytics"])
++        self.assertAlmostEqual(scores[0], 100.0, places=2)
++
++    def test_case_and_punctuation_do_not_change_score(self):
++        plain = compute_similarity_scores("python sql", ["python sql", "java"])
++        noisy = compute_similarity_scores("PYTHON, SQL!!", ["Python... SQL?", "JAVA"])
++        self.assertEqual(plain, noisy)
++
++    def test_hand_calculated_example(self):
++        # Corpus = student + 3 internships = 4 documents.
++        #   df(python)=2, df(sql)=2, df(java)=1
++        #   idf(python)=idf(sql)=ln(5/3)+1, idf(java)=ln(5/2)+1
++        # Student vector = equal weight on python and sql -> (0.7071, 0.7071)
++        # "python" doc   = (1, 0, 0) -> cosine = 0.7071 -> 70.71
++        # "sql" doc      = (0, 1, 0) -> cosine = 0.7071 -> 70.71
++        # "java" doc     = shares nothing with the student -> 0.0
++        scores = compute_similarity_scores("python sql", ["python", "sql", "java"])
++        expected = round(math.sqrt(0.5) * 100, 2)  # 70.71
++        self.assertEqual(scores, [expected, expected, 0.0])
++
++
++class UnrelatedTextTests(unittest.TestCase):
++    def test_no_shared_words_scores_zero(self):
++        scores = compute_similarity_scores(STUDENT, [UNRELATED_INTERNSHIP])
++        self.assertEqual(scores, [0.0])
++
++    def test_unrelated_scores_below_related(self):
++        scores = compute_similarity_scores(STUDENT, [UNRELATED_INTERNSHIP, DATA_INTERNSHIP])
++        self.assertLess(scores[0], scores[1])
++
++
++class EmptyInputTests(unittest.TestCase):
++    def test_empty_student_text(self):
++        self.assertEqual(compute_similarity_scores("", [DATA_INTERNSHIP, WEB_INTERNSHIP]), [0.0, 0.0])
++
++    def test_whitespace_only_student_text(self):
++        self.assertEqual(compute_similarity_scores("   \n\t ", [DATA_INTERNSHIP]), [0.0])
++
++    def test_none_student_text(self):
++        self.assertEqual(compute_similarity_scores(None, [DATA_INTERNSHIP]), [0.0])
++
++    def test_empty_internship_list(self):
++        self.assertEqual(compute_similarity_scores(STUDENT, []), [])
++
++    def test_none_internship_list(self):
++        self.assertEqual(compute_similarity_scores(STUDENT, None), [])
++
++    def test_both_empty(self):
++        self.assertEqual(compute_similarity_scores("", []), [])
++
++    def test_empty_internship_text_keeps_position(self):
++        scores = compute_similarity_scores(STUDENT, ["", DATA_INTERNSHIP, "   ", None])
++        self.assertEqual(len(scores), 4)
++        self.assertEqual(scores[0], 0.0)
++        self.assertGreater(scores[1], 0.0)
++        self.assertEqual(scores[2], 0.0)
++        self.assertEqual(scores[3], 0.0)
++
++    def test_all_internship_texts_empty(self):
++        self.assertEqual(compute_similarity_scores(STUDENT, ["", None, "  "]), [0.0, 0.0, 0.0])
++
++    def test_stop_words_only_student(self):
++        self.assertEqual(
++            compute_similarity_scores("the and of with a to", [DATA_INTERNSHIP]), [0.0]
++        )
++
++    def test_stop_words_only_internship(self):
++        scores = compute_similarity_scores(STUDENT, ["the and of with a to", DATA_INTERNSHIP])
++        self.assertEqual(scores[0], 0.0)
++        self.assertGreater(scores[1], 0.0)
++
++    def test_punctuation_only_text(self):
++        self.assertEqual(compute_similarity_scores("!!! ??? ...", ["--- ***"]), [0.0])
++
++    def test_non_string_entries_do_not_crash(self):
++        scores = compute_similarity_scores(STUDENT, [123, DATA_INTERNSHIP, ["python"]])
++        self.assertEqual(scores[0], 0.0)
++        self.assertGreater(scores[1], 0.0)
++        self.assertEqual(scores[2], 0.0)
++
++    def test_single_string_instead_of_list_is_rejected(self):
++        with self.assertRaises(TypeError):
++            compute_similarity_scores(STUDENT, DATA_INTERNSHIP)
++
++
++class MultipleInternshipTests(unittest.TestCase):
++    def setUp(self):
++        self.internships = [WEB_INTERNSHIP, DATA_INTERNSHIP, UNRELATED_INTERNSHIP]
++
++    def test_one_score_per_internship_in_input_order(self):
++        scores = compute_similarity_scores(STUDENT, self.internships)
++        self.assertEqual(len(scores), 3)
++        # Position 1 (data internship) must be the best match for this student.
++        self.assertEqual(scores.index(max(scores)), 1)
++        self.assertEqual(scores[2], 0.0)
++
++    def test_reversing_input_reverses_output(self):
++        forward = compute_similarity_scores(STUDENT, self.internships)
++        backward = compute_similarity_scores(STUDENT, list(reversed(self.internships)))
++        for a, b in zip(forward, reversed(backward)):
++            self.assertAlmostEqual(a, b, places=2)
++
++    def test_duplicate_internships_get_equal_scores(self):
++        scores = compute_similarity_scores(STUDENT, [DATA_INTERNSHIP, WEB_INTERNSHIP, DATA_INTERNSHIP])
++        self.assertEqual(scores[0], scores[2])
++
++    def test_deterministic_and_inputs_not_modified(self):
++        internships = list(self.internships)
++        first = compute_similarity_scores(STUDENT, internships)
++        second = compute_similarity_scores(STUDENT, internships)
++        self.assertEqual(first, second)
++        self.assertEqual(internships, self.internships)
++
++    def test_scores_are_plain_floats_in_range(self):
++        scores = compute_similarity_scores(STUDENT, self.internships)
++        for score in scores:
++            self.assertIsInstance(score, float)
++            self.assertGreaterEqual(score, 0.0)
++            self.assertLessEqual(score, 100.0)
++
++
++class ModuleRulesTests(unittest.TestCase):
++    def test_module_does_not_import_flask_or_mysql(self):
++        tree = ast.parse(inspect.getsource(recommendation_model))
++        imported = set()
++        for node in ast.walk(tree):
++            if isinstance(node, ast.Import):
++                imported.update(alias.name.split(".")[0] for alias in node.names)
++            elif isinstance(node, ast.ImportFrom) and node.module:
++                imported.add(node.module.split(".")[0])
++        for forbidden in ("flask", "mysql", "db", "werkzeug", "random"):
++            self.assertNotIn(forbidden, imported)
++
++
++if __name__ == "__main__":
++    unittest.main()

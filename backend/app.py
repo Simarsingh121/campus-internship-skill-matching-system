@@ -5,6 +5,7 @@ from mysql.connector import Error
 from dotenv import load_dotenv
 import os
 import re
+import logging
 from io import BytesIO
 from flask import send_file
 import hashlib
@@ -12,6 +13,19 @@ from datetime import date, datetime
 
 import resume_parser
 from skill_extractor import extract_skills
+
+# TF-IDF text similarity is an optional, informational feature. If scikit-learn
+# (or one of its dependencies) is missing or broken, the rest of the application
+# must keep working, so a failed import disables only the similarity score
+# instead of stopping app start-up.
+try:
+    from recommendation_model import compute_similarity_scores
+except Exception as _text_similarity_import_error:  # ImportError or a broken binary dependency
+    compute_similarity_scores = None
+    logging.getLogger(__name__).warning(
+        "Text similarity disabled: could not import recommendation_model (%s). "
+        "Install scikit-learn to enable it.", _text_similarity_import_error
+    )
 
 # Load local environment variables before reading application configuration.
 load_dotenv()
@@ -193,6 +207,123 @@ def student_register():
         connection.close()
 
 
+# --- TF-IDF text similarity for the student dashboard -----------------------
+# The score is INFORMATIONAL and a SECONDARY ranking tie-breaker only. It is
+# never used for eligibility, never replaces weighted_skill_match_pct, and is
+# not a probability or a selection prediction.
+RESUME_TEXT_CHAR_LIMIT = 20000          # cap on resume characters read per request
+TEXT_SIMILARITY_AS_TIEBREAKER = True    # False = show the score, keep the SQL ordering
+
+
+def _join_text_parts(parts):
+    """Join the non-blank string fragments with newlines (None/blank are skipped)."""
+    return "\n".join(
+        part.strip() for part in parts if isinstance(part, str) and part.strip()
+    )
+
+
+def build_student_text_document(profile_summary, resume_text, skill_names):
+    """Student document = profile summary + current resume text + confirmed skills."""
+    return _join_text_parts([profile_summary, resume_text, ", ".join(skill_names)])
+
+
+def build_internship_text_document(title, description, skill_names):
+    """Internship document = title + description + required/preferred skill names."""
+    return _join_text_parts([title, description, ", ".join(skill_names)])
+
+
+def apply_text_similarity(cursor, student, student_id, opportunities):
+    """
+    Add item['text_similarity_pct'] to every dashboard opportunity.
+
+    * Value is a 0-100 float, or None when no score could be computed
+      (no student text, scikit-learn missing, or any error below).
+    * Uses the caller's cursor; the caller closes it. Exactly two queries,
+      however many internships are listed (no N+1). Internship titles,
+      descriptions and skill names were already loaded by the dashboard.
+    * Reads only student_skills (confirmed or manual skills). It never reads
+      resume_skills, so unreviewed or rejected detections are never used.
+    * Never changes eligibility fields or weighted_skill_match_pct.
+    * On success only, re-orders ties: eligible first, then weighted skill match
+      (both exactly as the SQL ORDER BY), then text similarity. The sort is
+      stable, so remaining ties keep the SQL deadline order.
+    * Never raises: failures are logged and the dashboard renders as before.
+    """
+    for item in opportunities:
+        item["text_similarity_pct"] = None
+    if not opportunities or compute_similarity_scores is None:
+        return
+
+    try:
+        # Query 1: only THIS student's current, successfully parsed resume.
+        # Only the first RESUME_TEXT_CHAR_LIMIT characters are read; the file
+        # itself (file_data) is never loaded.
+        cursor.execute(
+            """
+            SELECT LEFT(extracted_text, %s) AS resume_text
+            FROM resumes
+            WHERE student_id = %s
+              AND is_current = TRUE
+              AND parse_status = 'PROCESSED'
+            LIMIT 1
+            """,
+            (RESUME_TEXT_CHAR_LIMIT, student_id)
+        )
+        resume_rows = cursor.fetchall()
+        resume_text = resume_rows[0]["resume_text"] if resume_rows else None
+
+        # Query 2: confirmed/manual skills only.
+        cursor.execute(
+            """
+            SELECT sk.skill_name
+            FROM student_skills ss
+            JOIN skills sk ON sk.skill_id = ss.skill_id
+            WHERE ss.student_id = %s
+              AND ss.verified_source IN ('RESUME_CONFIRMED', 'MANUAL')
+            ORDER BY sk.skill_name
+            """,
+            (student_id,)
+        )
+        student_skill_names = [row["skill_name"] for row in cursor.fetchall()]
+
+        student_document = build_student_text_document(
+            student.get("profile_summary"), resume_text, student_skill_names
+        )
+        if not student_document:
+            return  # nothing to compare: leave every score as None
+
+        # matched + missing required + missing preferred = every required or
+        # preferred skill of the internship (already built by the dashboard).
+        internship_documents = [
+            build_internship_text_document(
+                item["title"],
+                item.get("description"),
+                item["matched_skills"]
+                + item["missing_required_skills"]
+                + item["missing_preferred_skills"],
+            )
+            for item in opportunities
+        ]
+
+        scores = compute_similarity_scores(student_document, internship_documents)
+        for item, score in zip(opportunities, scores):
+            item["text_similarity_pct"] = float(score)
+
+        if TEXT_SIMILARITY_AS_TIEBREAKER:
+            # Same first two keys as the SQL ORDER BY; text similarity third.
+            # sorted() + slice assignment: the list is replaced only if the
+            # whole sort succeeds.
+            opportunities[:] = sorted(opportunities, key=lambda item: (
+                0 if item["is_eligible"] == 1 else 1,
+                -(item["weighted_skill_match_pct"] or 0),
+                -(item["text_similarity_pct"] or 0),
+            ))
+    except Exception:
+        app.logger.exception("Text similarity failed for student_id=%s", student_id)
+        for item in opportunities:
+            item["text_similarity_pct"] = None
+
+
 @app.route("/student/dashboard")
 def student_dashboard():
     if "user_id" not in session or session.get("role") != "STUDENT":
@@ -313,7 +444,7 @@ def student_dashboard():
         # existing eligibility and weighted-skill-match calculation.
         cursor.execute(
             """
-            SELECT o.opportunity_id, o.title, o.location,
+            SELECT o.opportunity_id, o.title, o.description, o.location,
                    o.minimum_compensation, o.maximum_compensation,
                    o.compensation_period, o.minimum_cgpa,
                    o.minimum_graduation_year, o.maximum_graduation_year,
@@ -402,6 +533,9 @@ def student_dashboard():
             else:
                 reasons.append("Eligibility data unavailable")
             item["eligibility_reasons"] = reasons
+
+        # Secondary, informational TF-IDF score (never affects eligibility).
+        apply_text_similarity(cursor, student, student_id, opportunities)
 
         stats = {
             "applications": application_total,
