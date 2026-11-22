@@ -48,8 +48,10 @@
     .btn-navy:hover, .btn-navy:focus { background: var(--navy-dark); border-color: var(--navy-dark); color: #fff; }
     .btn-navy:disabled { background: var(--navy); border-color: var(--navy); opacity: .75; }
   </style>
+
+<link rel="stylesheet" href="{{ url_for('static', filename='css/campus_pages_theme.css') }}">
 </head>
-<body>
+<body class="campus-subpage campus-student">
 <nav class="navbar navbar-dark px-3 px-md-4 py-3">
   <span class="navbar-brand fw-semibold"><i class="bi bi-briefcase-fill me-2"></i>Campus Placement Portal</span>
   <div class="d-flex align-items-center gap-3 text-white">
@@ -57,6 +59,8 @@
     <a href="{{ url_for('logout') }}" class="btn btn-outline-light btn-sm">Logout</a>
   </div>
 </nav>
+<nav class="cc-student-nav" aria-label="Student navigation"><a class="active" href="{{ url_for('student_dashboard') }}">Dashboard</a><a class="" href="{{ url_for('resume_upload') }}">My Resume</a></nav>
+
 
 <main class="container-xl px-3 px-md-4 py-4">
   <div class="mx-auto" style="max-width: 760px;">

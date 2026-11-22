@@ -1,7 +1,11 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Internship Details</title>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-<style>body{background:#f3f6fb;color:#142b50}.wrap{max-width:1050px;margin:30px auto;padding:0 16px}.panel{background:#fff;border:1px solid #d9e3f1;border-radius:12px;padding:20px;margin-bottom:16px}.muted{color:#64748b;font-size:13px}.pill{display:inline-block;padding:5px 9px;border-radius:20px;background:#e9f1fc;font-size:12px;margin:3px}</style></head><body>
+<style>body{background:#f3f6fb;color:#142b50}.wrap{max-width:1050px;margin:30px auto;padding:0 16px}.panel{background:#fff;border:1px solid #d9e3f1;border-radius:12px;padding:20px;margin-bottom:16px}.muted{color:#64748b;font-size:13px}.pill{display:inline-block;padding:5px 9px;border-radius:20px;background:#e9f1fc;font-size:12px;margin:3px}</style>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/campus_pages_theme.css') }}">
+</head><body class="campus-subpage campus-admin">
+<header class="cc-global-nav"><nav class="cc-nav-inner" aria-label="Admin navigation"><a class="cc-logo" href="{{ url_for('admin_dashboard') }}"><span class="cc-logo-mark">✦</span><span>Campus Career Hub<small>ADMIN WORKSPACE</small></span></a><div class="cc-nav-links"><a class="cc-link" href="{{ url_for('admin_dashboard') }}">Dashboard</a><a class="cc-link" href="{{ url_for('admin_students') }}">Students</a><a class="cc-link" href="{{ url_for('admin_companies') }}">Companies</a><a class="cc-link active" href="{{ url_for('admin_internships') }}">Internships</a><a class="cc-link" href="{{ url_for('admin_applications') }}">Applications</a><a class="cc-link" href="{{ url_for('admin_interviews') }}">Interviews</a><a class="cc-link" href="{{ url_for('admin_offers') }}">Offers</a><a class="cc-link cc-logout" href="{{ url_for('logout') }}">Log out</a></div></nav></header>
+
 <div class="wrap"><a href="{{ url_for('admin_internships') }}">← Back to Internships</a>
 <div class="d-flex justify-content-between align-items-start mt-2 mb-3"><div><h2>{{ opportunity.title }}</h2><p class="muted mb-0">{{ opportunity.company_name }} · {{ opportunity.location or 'Location not specified' }}</p></div><a class="btn btn-primary" href="{{ url_for('admin_internship_edit',opportunity_id=opportunity.opportunity_id) }}">Edit Internship</a></div>
 <div class="row g-3 mb-3">

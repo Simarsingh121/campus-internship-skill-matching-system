@@ -12,7 +12,11 @@ body{background:#f3f6fb;color:#142b50;font-family:Arial,sans-serif}.wrap{max-wid
 .stat{padding:15px 18px}.stat small{color:#64748b}.stat strong{display:block;font-size:25px}
 .badge-status{font-size:11px;padding:5px 9px;border-radius:20px;background:#e8eef8}.published{background:#dff5e9;color:#147342}.draft{background:#fff1d6;color:#8a5b00}.closed{background:#fee2e2;color:#a11}
 a{text-decoration:none}.muted{color:#64748b}
-</style></head><body>
+</style>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/campus_pages_theme.css') }}">
+</head><body class="campus-subpage campus-admin">
+<header class="cc-global-nav"><nav class="cc-nav-inner" aria-label="Admin navigation"><a class="cc-logo" href="{{ url_for('admin_dashboard') }}"><span class="cc-logo-mark">✦</span><span>Campus Career Hub<small>ADMIN WORKSPACE</small></span></a><div class="cc-nav-links"><a class="cc-link" href="{{ url_for('admin_dashboard') }}">Dashboard</a><a class="cc-link" href="{{ url_for('admin_students') }}">Students</a><a class="cc-link" href="{{ url_for('admin_companies') }}">Companies</a><a class="cc-link active" href="{{ url_for('admin_internships') }}">Internships</a><a class="cc-link" href="{{ url_for('admin_applications') }}">Applications</a><a class="cc-link" href="{{ url_for('admin_interviews') }}">Interviews</a><a class="cc-link" href="{{ url_for('admin_offers') }}">Offers</a><a class="cc-link cc-logout" href="{{ url_for('logout') }}">Log out</a></div></nav></header>
+
 <div class="wrap">
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <div><a href="{{ url_for('admin_dashboard') }}" class="small">← Admin Dashboard</a><h2 class="mt-2 mb-1">Internship Management</h2><p class="muted mb-0">Create, configure and manage internship opportunities.</p></div>

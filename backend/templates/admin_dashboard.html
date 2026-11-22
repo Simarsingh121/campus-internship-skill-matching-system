@@ -10,15 +10,16 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Source+Sans+3:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_dashboard.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/campus_dashboard_theme.css') }}">
 </head>
-<body>
+<body class="admin-app">
 <div class="app-shell">
   <aside class="sidebar-col">
     <div class="offcanvas-lg offcanvas-start" tabindex="-1" id="sidebar" aria-labelledby="sidebarLabel">
       <div class="sidebar-inner">
         <div class="sidebar-brand">
           <span class="brand-mark" aria-hidden="true"><i class="bi bi-briefcase-fill"></i></span>
-          <span class="brand-name" id="sidebarLabel">Campus Placement Portal</span>
+          <span class="brand-name" id="sidebarLabel">Campus <span class="brand-subtitle">Career hub</span></span>
           <button type="button" class="btn-close btn-close-white d-lg-none ms-auto"
                   data-bs-dismiss="offcanvas" data-bs-target="#sidebar" aria-label="Close menu"></button>
         </div>
@@ -51,7 +52,8 @@
         <i class="bi bi-list"></i>
       </button>
       <div class="topbar-title">
-        <h1>Admin Dashboard</h1>
+        <span class="campus-topbar-overline">ADMIN WORKSPACE</span>
+        <h1>Overview</h1>
         <p class="mb-0 d-none d-sm-block">Welcome back, {{ session.get('full_name') or 'Admin' }}</p>
       </div>
       <div class="dropdown ms-auto">
@@ -82,6 +84,14 @@
           {% endfor %}
         {% endif %}
       {% endwith %}
+
+      <section class="campus-hero campus-admin-hero mb-4">
+        <div><div class="campus-eyebrow"><i class="bi bi-stars"></i> PLACEMENT CONTROL CENTER</div>
+          <h2>Good to see you, {{ session.get('full_name') or 'Admin' }} <span aria-hidden="true">✦</span></h2>
+          <p>Keep your campus recruitment pipeline moving, all in one place.</p>
+          <a class="campus-hero-link" href="{{ url_for('admin_internship_create') }}">Post new internship <i class="bi bi-arrow-up-right"></i></a>
+        </div><div class="campus-hero-art" aria-hidden="true"><i class="bi bi-diagram-3-fill"></i><span class="campus-orbit"></span></div>
+      </section>
 
       <section class="row g-3 g-xl-4 mb-4" aria-label="Key statistics">
         <div class="col-12 col-sm-6 col-xl-3">

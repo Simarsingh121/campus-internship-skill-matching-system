@@ -56,8 +56,10 @@
     .hist-table tbody td { padding: .6rem 1.1rem; border-color: var(--line); }
     .hist-table tbody tr:last-child td { border-bottom: 0; }
   </style>
+
+<link rel="stylesheet" href="{{ url_for('static', filename='css/campus_pages_theme.css') }}">
 </head>
-<body>
+<body class="campus-subpage campus-student">
 <nav class="navbar navbar-dark px-3 px-md-4 py-3">
   <span class="navbar-brand fw-semibold"><i class="bi bi-briefcase-fill me-2"></i>Campus Placement Portal</span>
   <div class="d-flex align-items-center gap-3 text-white">
@@ -65,6 +67,8 @@
     <a href="{{ url_for('logout') }}" class="btn btn-outline-light btn-sm">Logout</a>
   </div>
 </nav>
+<nav class="cc-student-nav" aria-label="Student navigation"><a class="" href="{{ url_for('student_dashboard') }}">Dashboard</a><a class="active" href="{{ url_for('resume_upload') }}">My Resume</a></nav>
+
 
 <main class="container-xl px-3 px-md-4 py-4">
   {% with messages = get_flashed_messages(with_categories=true) %}

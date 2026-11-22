@@ -92,17 +92,41 @@
 
     .empty-state { padding: 2rem 1rem; text-align: center; color: var(--muted); }
   </style>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/campus_dashboard_theme.css') }}">
 </head>
-<body>
-<nav class="navbar navbar-dark px-3 px-md-4 py-3">
-  <span class="navbar-brand fw-semibold"><i class="bi bi-briefcase-fill me-2"></i>Campus Placement Portal</span>
-  <div class="d-flex align-items-center gap-3 text-white">
-    <span class="d-none d-sm-inline"><i class="bi bi-person-circle me-1"></i>{{ session.get('full_name') }}</span>
-    <a href="{{ url_for('logout') }}" class="btn btn-outline-light btn-sm">Logout</a>
-  </div>
-</nav>
-
-<main class="container-fluid px-3 px-md-4 py-4">
+<body class="student-app">
+<div class="campus-shell">
+  <aside class="campus-sidebar-col">
+    <div class="offcanvas-lg offcanvas-start campus-offcanvas" tabindex="-1" id="studentSidebar" aria-labelledby="studentSidebarLabel">
+      <div class="campus-sidebar-inner">
+        <div class="campus-brand">
+          <span class="campus-brand-icon"><i class="bi bi-mortarboard-fill"></i></span>
+          <span class="campus-brand-text" id="studentSidebarLabel">Campus<span>Career hub</span></span>
+          <button type="button" class="btn-close btn-close-white d-lg-none ms-auto" data-bs-dismiss="offcanvas" data-bs-target="#studentSidebar" aria-label="Close menu"></button>
+        </div>
+        <div class="campus-nav-caption">WORKSPACE</div>
+        <nav class="campus-side-nav" aria-label="Student navigation">
+          <a class="campus-nav-link active" href="{{ url_for('student_dashboard') }}" aria-current="page"><i class="bi bi-grid-1x2-fill"></i>Overview</a>
+          <a class="campus-nav-link" href="#recommendations"><i class="bi bi-stars"></i>Find internships</a>
+          <a class="campus-nav-link" href="#applications"><i class="bi bi-file-earmark-check"></i>My applications</a>
+          <a class="campus-nav-link" href="#offers"><i class="bi bi-patch-check"></i>My offers</a>
+          <a class="campus-nav-link" href="{{ url_for('resume_upload') }}"><i class="bi bi-file-earmark-person"></i>My resume</a>
+          <a class="campus-nav-link" href="#student-profile"><i class="bi bi-person-vcard"></i>Profile</a>
+        </nav>
+        <div class="campus-sidebar-footer">
+          <div class="campus-sidebar-note"><i class="bi bi-shield-check"></i> Your career workspace</div>
+          <a class="campus-nav-link" href="{{ url_for('logout') }}"><i class="bi bi-box-arrow-right"></i>Log out</a>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="campus-main-area">
+    <header class="campus-topbar">
+      <button class="btn campus-menu-btn d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#studentSidebar" aria-controls="studentSidebar" aria-label="Open navigation"><i class="bi bi-list"></i></button>
+      <div class="campus-topbar-heading"><span class="campus-topbar-overline">STUDENT WORKSPACE</span><strong>Overview</strong></div>
+      <div class="campus-topbar-user"><span class="campus-avatar">{{ (session.get('full_name') or 'S')[0]|upper }}</span><span class="d-none d-sm-block">{{ session.get('full_name') }}</span></div>
+    </header>
+    <main class="campus-student-content" id="main-content">
   {% with messages = get_flashed_messages(with_categories=true) %}
     {% for category, message in messages %}
       <div class="alert alert-{{ 'warning' if category == 'warning' else category }} alert-dismissible fade show">
@@ -112,10 +136,13 @@
     {% endfor %}
   {% endwith %}
 
-  <div class="mb-4">
-    <h2 class="fw-bold mb-1">Student Dashboard</h2>
-    <p class="muted mb-0">Welcome back, {{ session.get('full_name') }}. Here is your placement overview.</p>
-  </div>
+  <section class="campus-hero campus-student-hero mb-4">
+    <div><div class="campus-eyebrow"><i class="bi bi-stars"></i> YOUR CAREER JOURNEY</div>
+      <h1>Welcome back, {{ session.get('full_name') }} <span aria-hidden="true">✦</span></h1>
+      <p>Track your progress, discover internships and take your next step.</p>
+      <a href="#recommendations" class="campus-hero-link">Explore internships <i class="bi bi-arrow-up-right"></i></a>
+    </div><div class="campus-hero-art" aria-hidden="true"><i class="bi bi-briefcase-fill"></i><span class="campus-orbit"></span></div>
+  </section>
 
   <!-- Statistics -->
   <div class="row g-3 mb-4">
@@ -147,7 +174,7 @@
 
   <!-- Profile summary -->
   {% if student %}
-  <section class="card p-3 p-md-4 mb-4">
+  <section id="student-profile" class="card p-3 p-md-4 mb-4">
     <h3 class="section-title mb-3">My Profile Summary</h3>
     <div class="row g-3">
       <div class="col-6 col-lg-3 profile-field"><div class="label">Registration No.</div><div class="value">{{ student.registration_no or 'Not added' }}</div></div>
@@ -182,7 +209,7 @@
 
   <!-- Offers -->
   {% if student %}
-  <section class="card mb-4">
+  <section id="offers" class="card mb-4">
     <div class="card-head">
       <h3 class="section-title"><i class="bi bi-award me-2"></i>My Offers</h3>
       <span class="muted small">Offers received from companies</span>
@@ -236,7 +263,7 @@
   <!-- align-items-start stops each column stretching to the height of the other -->
   <div class="row g-4 align-items-start">
     <div class="col-xl-7">
-      <section class="card">
+      <section id="applications" class="card">
         <div class="card-head">
           <h3 class="section-title">Recent Applications</h3><span class="muted small">Latest 5</span>
         </div>
@@ -261,10 +288,10 @@
     </div>
 
     <div class="col-xl-5">
-      <section class="card">
+      <section id="recommendations" class="card">
         <div class="card-head">
           <h3 class="section-title">Recommended Internships</h3>
-          <span class="muted small">Ranked by eligibility and skill match</span>
+          <span class="muted small">Ranked by eligibility and skill match{% if opportunities and opportunities[0].text_similarity_pct is not none %}; text similarity breaks ties{% endif %}</span>
         </div>
         <div class="opportunity-list">
           {% for item in opportunities %}
@@ -289,6 +316,12 @@
               <div class="match-track" role="progressbar" aria-label="Weighted skill match" aria-valuenow="{{ item.match_percentage }}" aria-valuemin="0" aria-valuemax="100">
                 <div class="match-fill" style="width: {{ [item.match_percentage, 100]|min }}%;"></div>
               </div>
+              {% if item.text_similarity_pct is not none %}
+                <div class="match-row">
+                  <span class="match-label" title="How closely the wording of your profile, resume and confirmed skills overlaps with this internship. It is informational and does not affect eligibility.">Text similarity (informational)</span>
+                  <span class="match-value">{{ item.text_similarity_pct|round(1) }}%</span>
+                </div>
+              {% endif %}
 
               <div class="skill-line">
                 <strong>Matched skills:</strong>
@@ -323,7 +356,9 @@
       </section>
     </div>
   </div>
-</main>
+    </main>
+  </div>
+</div>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

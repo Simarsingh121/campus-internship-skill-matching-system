@@ -1,0 +1,106 @@
+/* Campus Career Hub · shared dashboard redesign
+   Visual-only layer: compatible with existing Flask/Jinja templates and Bootstrap 5.
+   Scoped to the two dashboards so existing forms and other pages are untouched. */
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
+:root { --campus-ink:#192543; --campus-muted:#77829a; --campus-blue:#515cf1; --campus-navy:#151d3e; --campus-page:#f6f7fc; --campus-border:#e8ebf4; --campus-shadow:0 12px 38px rgba(29,40,87,.045),0 2px 9px rgba(25,38,70,.025); }
+body.student-app, body.admin-app { background:var(--campus-page); color:var(--campus-ink); font-family:'DM Sans',system-ui,sans-serif; }
+body.student-app h1, body.student-app h2, body.student-app h3, body.admin-app h1, body.admin-app h2, body.admin-app h3 { font-family:'Manrope',system-ui,sans-serif; letter-spacing:-.035em; }
+body.student-app a:focus-visible,body.admin-app a:focus-visible,body.student-app button:focus-visible,body.admin-app button:focus-visible { outline:3px solid #a5aeff; outline-offset:3px; }
+/* Shared hero is deliberately rendered with CSS, not raster assets */
+.campus-hero { position:relative; overflow:hidden; min-height:195px; display:flex; align-items:center; padding:30px 35px; border-radius:23px; isolation:isolate; color:white; background:radial-gradient(circle at 78% 10%,rgba(169,182,255,.37),transparent 34%),linear-gradient(110deg,#252f70,#4854c9 72%,#6d6fe2); box-shadow:0 17px 35px rgba(52,67,164,.16); }
+.campus-hero::before { content:""; width:350px; height:350px; position:absolute; right:-80px; top:-175px; border:1px solid rgba(255,255,255,.19); border-radius:50%; }
+.campus-hero::after { content:""; width:260px; height:260px; position:absolute; right:10px; bottom:-210px; border:1px solid rgba(255,255,255,.2); border-radius:50%; }
+.campus-hero > div:first-child { position:relative; z-index:1; }
+.campus-eyebrow { display:flex; align-items:center; gap:7px; margin-bottom:11px; font-size:.68rem; font-weight:800; letter-spacing:.14em; color:#d3dbff; }
+.campus-hero h1,.campus-hero h2 { font-size:clamp(1.35rem,2.2vw,2.1rem); font-weight:800; line-height:1.3; margin:0 0 9px; color:#fff; }
+.campus-hero h1 span,.campus-hero h2 span { color:#f3d795; }
+.campus-hero p { margin:0 0 17px; max-width:580px; color:#e2e6ff; font-size:.94rem; }
+.campus-hero-link { color:#fff; font-weight:700; font-size:.85rem; text-decoration:none; display:inline-flex; align-items:center; gap:8px; border-bottom:1px solid rgba(255,255,255,.6); padding-bottom:3px; }
+.campus-hero-link:hover { color:#fff; border-bottom-color:#fff; }
+.campus-hero-art { position:absolute; right:7%; top:50%; transform:translateY(-50%); width:130px; height:130px; border-radius:32px; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.15); display:grid; place-items:center; rotate:-13deg; }
+.campus-hero-art > i { font-size:4rem; color:rgba(255,255,255,.85); rotate:13deg; }
+.campus-orbit { width:176px; height:176px; position:absolute; border:1px dashed rgba(255,255,255,.24); border-radius:50%; }
+/* Student layout */
+.student-app .campus-shell { display:flex; min-height:100vh; }
+.student-app .campus-sidebar-col { flex:0 0 248px; width:248px; }
+.student-app .campus-offcanvas { --bs-offcanvas-width:248px; border:0; }
+.student-app .campus-sidebar-inner { background:var(--campus-navy); color:#fff; padding:27px 15px 20px; display:flex; flex-direction:column; height:100%; min-height:100vh; }
+.student-app .campus-brand { display:flex; gap:11px; align-items:center; padding:0 12px 27px; margin-bottom:23px; border-bottom:1px solid rgba(255,255,255,.11); }
+.campus-brand-icon { display:grid; place-items:center; width:40px; height:40px; border-radius:13px; background:#555df6; font-size:1.35rem; flex-shrink:0; }
+.campus-brand-text { font:800 1rem/1.08 'Manrope',sans-serif; letter-spacing:-.04em; }
+.campus-brand-text span { display:block; margin-top:4px; font-size:.73rem; letter-spacing:.04em; color:#9fa9eb; font-weight:600; }
+.campus-nav-caption { color:#69769f; font-weight:800; font-size:.68rem; letter-spacing:.15em; margin:0 14px 12px; }
+.campus-side-nav { display:grid; gap:5px; }
+.campus-nav-link { display:flex; align-items:center; gap:12px; padding:12px 14px; border-radius:11px; text-decoration:none; color:#aeb8db; font-size:.87rem; font-weight:600; transition:background .18s,color .18s; }
+.campus-nav-link i { font-size:1rem; width:19px; text-align:center; }
+.campus-nav-link:hover { color:#fff; background:#29345f; }
+.campus-nav-link.active { color:#fff; background:#4650c3; box-shadow:inset 3px 0 0 #aab4ff; }
+.campus-sidebar-footer { margin-top:auto; padding-top:28px; }
+.campus-sidebar-note { background:#232d53; border:1px solid #39446c; padding:13px 10px; margin-bottom:15px; border-radius:12px; color:#c7cff1; font-size:.76rem; display:flex; gap:8px; align-items:center; }
+.campus-main-area { min-width:0; flex:1; }
+.campus-topbar { height:82px; background:white; display:flex; align-items:center; padding:13px 34px; gap:15px; border-bottom:1px solid var(--campus-border); position:sticky; top:0; z-index:100; }
+.campus-topbar-heading { display:flex; flex-direction:column; line-height:1.35; }
+.campus-topbar-overline { display:block; color:#8992a7; font-size:.64rem; letter-spacing:.16em; font-weight:800; }
+.campus-topbar-heading strong { font-family:'Manrope',sans-serif; font-weight:800; font-size:1rem; }
+.campus-topbar-user { margin-left:auto; display:flex; gap:11px; align-items:center; font-weight:700; font-size:.82rem; color:#34405f; }
+.campus-avatar { width:36px; height:36px; display:grid; place-items:center; border-radius:12px; color:#4b53c7; background:#eff0ff; font:800 1rem 'Manrope',sans-serif; }
+.campus-menu-btn { border:1px solid var(--campus-border); font-size:1.25rem; }
+.campus-student-content { max-width:1650px; margin:auto; padding:29px 34px 55px; }
+.student-app .card,.admin-app .panel { border:1px solid var(--campus-border); border-radius:18px; box-shadow:var(--campus-shadow); background:#fff; }
+.student-app .card-head,.admin-app .panel-head { padding:19px 22px; border-color:#eef0f6; }
+.student-app .section-title,.admin-app .panel-head h2 { font-weight:800; font-size:1rem; }
+.student-app .stat-card { padding:21px 18px; gap:13px; border-radius:17px; }
+.student-app .stat-icon { width:49px; height:49px; border-radius:14px; }
+.student-app .stat-icon.blue { background:#eeeeff; color:#515af0; }
+.student-app .stat-icon.amber { background:#fff3e3; color:#c77a20; }
+.student-app .stat-icon.green { background:#e6f7f0; color:#299b70; }
+.student-app .stat-icon.slate { background:#e9f2ff; color:#4a7dc5; }
+.student-app .stat-label { color:var(--campus-muted); text-transform:none; letter-spacing:0; font-size:.79rem; font-weight:600; }
+.student-app .metric { font:800 1.75rem 'Manrope',sans-serif; color:#1e2b53; margin-top:3px; }
+.student-app .profile-field .label { text-transform:none; letter-spacing:0; font-size:.79rem; }
+.student-app .profile-field .value { font-size:.93rem; color:#253253; }
+.student-app .opportunity-list { padding:15px; gap:12px; }
+.student-app .opportunity-card { border-radius:14px; border:1px solid #e9ecf5; border-left:1px solid #e9ecf5; padding:17px; background:linear-gradient(125deg,#fff 75%,#fbfbff); }
+.student-app .opportunity-card:hover { border-color:#afb8ff; box-shadow:0 10px 22px rgba(64,80,171,.09); }
+.student-app .opp-title { color:#253455; font-size:.99rem; }
+.student-app .match-fill { background:linear-gradient(90deg,#656cef,#35bbaf); }
+.student-app .chip { border-radius:7px; }
+.student-app .app-table thead th { background:#f9faff; }
+.student-app .app-table tbody td { padding:.85rem 1rem; }
+.student-app .status,.admin-app .status-badge { border-radius:999px; font-size:.76rem; padding:.32rem .65rem; font-weight:700; }
+.student-app .btn:not(.btn-close):not(.campus-menu-btn) { border-radius:10px; }
+.student-app a[href*="resume_upload"].btn { background:#505bf0!important; border-color:#505bf0!important; }
+/* Admin dashboard refinements without changing its existing route-driven markup */
+.admin-app { --navy-950:#151d3e; --navy-900:#1a2549; --navy-800:#1a2446; --navy-700:#394aaa; --blue-600:#525cf0; --blue-100:#eeefff; --bg:#f6f7fc; --ink:#192543; --muted:#77829a; --line:#e8ebf4; --sidebar-w:248px; --radius-lg:18px; --font-head:'Manrope',sans-serif; --font-body:'DM Sans',sans-serif; --shadow:var(--campus-shadow); }
+.admin-app .sidebar-inner { background:var(--campus-navy); padding:27px 15px 20px; }
+.admin-app .sidebar-brand { border-color:rgba(255,255,255,.11); margin-bottom:20px; padding:0 12px 27px; }
+.admin-app .brand-mark { width:40px; height:40px; border-radius:13px; background:#555df6; }
+.admin-app .brand-name { font-size:1rem; font-weight:800; }
+.admin-app .brand-subtitle { display:block; font-size:.73rem; letter-spacing:.04em; color:#9fa9eb; margin-top:4px; font-weight:600; }
+.admin-app .sidebar-nav { gap:5px; }
+.admin-app .nav-item-link { padding:12px 14px; border-radius:11px; color:#aeb8db; font-size:.87rem; }
+.admin-app .nav-item-link:hover { background:#29345f; color:#fff; }
+.admin-app .nav-item-link.active { background:#4650c3; box-shadow:inset 3px 0 0 #aab4ff; color:#fff; }
+.admin-app .topbar { min-height:82px; padding:13px 34px; }
+.admin-app .topbar-title h1 { font-size:1rem; font-weight:800; color:#1e2b53; }
+.admin-app .topbar-title p { font-size:.79rem; }
+.admin-app .profile-btn { border-radius:13px; }
+.admin-app .avatar { border-radius:11px; background:#eff0ff; color:#5059ca; }
+.admin-app .content { width:100%; max-width:1650px; margin:0 auto; padding:29px 34px 55px; }
+.admin-app .stat-card { border-radius:17px; padding:21px 18px; gap:13px; }
+.admin-app .stat-icon { width:49px; height:49px; border-radius:14px; color:#515af0; background:#eeeeff; }
+.admin-app .stat-label { font-size:.79rem; font-weight:600; }
+.admin-app .stat-value { font-size:1.75rem; font-weight:800; color:#1e2b53; }
+.admin-app .panel-head { padding:19px 22px; }
+.admin-app .panel-head h2 { font-size:1rem; }
+.admin-app .table thead th { background:#f9faff; font-size:.76rem; text-transform:uppercase; letter-spacing:.035em; }
+.admin-app .table tbody td { padding:.9rem 1.2rem; font-size:.86rem; }
+.admin-app .opportunity { padding:15px 20px; }
+.admin-app .opportunity-icon { border-radius:12px; }
+.admin-app .btn-action { border-radius:11px; padding:12px 14px; }
+.admin-app .quick-actions { gap:9px; }
+.admin-app .progress { height:8px; }
+@media(min-width:992px){ .student-app .campus-sidebar-col { position:sticky; top:0; height:100vh; } .student-app .campus-offcanvas { display:flex; height:100vh; } .student-app .campus-sidebar-inner { min-height:0; width:100%; overflow-y:auto; } }
+@media(max-width:991.98px){ .student-app .campus-sidebar-col { flex:0 0 0; width:0; } .student-app .campus-sidebar-inner { min-height:100%; } .student-app .campus-offcanvas { width:248px; } .campus-hero-art { opacity:.35; } .student-app .campus-topbar,.admin-app .topbar { padding:13px 20px; } .student-app .campus-student-content,.admin-app .content { padding:22px 20px 40px; } }
+@media(max-width:575.98px){ .campus-hero { padding:24px 22px; min-height:195px; } .campus-hero h1,.campus-hero h2 { font-size:1.45rem; } .campus-hero-art { right:-18px; } .student-app .campus-topbar,.admin-app .topbar { height:70px; min-height:70px; } .student-app .campus-student-content,.admin-app .content { padding:16px 12px 28px; } .student-app .stat-card,.admin-app .stat-card { padding:15px 12px; gap:9px; } .student-app .stat-icon,.admin-app .stat-icon { width:39px; height:39px; font-size:1.05rem; } .student-app .metric,.admin-app .stat-value { font-size:1.45rem; } .student-app .card-head,.admin-app .panel-head { padding:16px; flex-wrap:wrap; } }
+@media(prefers-reduced-motion:reduce){ .student-app *, .admin-app * { scroll-behavior:auto!important; transition:none!important; } }

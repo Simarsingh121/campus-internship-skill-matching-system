@@ -1,0 +1,56 @@
+/* Campus Career Hub — secondary screens, matching approved dashboard design.
+   Appearance-only stylesheet, loaded AFTER existing page styles. */
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap');
+:root{--cc-ink:#192543;--cc-muted:#77829a;--cc-blue:#515cf1;--cc-navy:#151d3e;--cc-page:#f6f7fc;--cc-border:#e8ebf4;--cc-shadow:0 12px 38px rgba(29,40,87,.045),0 2px 9px rgba(25,38,70,.025)}
+body.campus-subpage{background:var(--cc-page)!important;color:var(--cc-ink)!important;font-family:'DM Sans',system-ui,sans-serif!important;min-height:100vh}
+body.campus-subpage h1,body.campus-subpage h2,body.campus-subpage h3,body.campus-subpage h4,body.campus-subpage .brand{font-family:'Manrope',system-ui,sans-serif!important;letter-spacing:-.028em;font-weight:800}
+body.campus-subpage a{color:#4754c9}body.campus-subpage a:hover{color:#3541ae}
+body.campus-subpage :is(a,button,input,select,textarea):focus-visible{outline:3px solid #a5aeff!important;outline-offset:2px}
+.cc-global-nav{position:relative;z-index:30;background:#151d3e;color:#fff;padding:0 max(18px,calc((100vw - 1320px)/2));box-shadow:0 7px 24px rgba(13,20,54,.10)}
+.cc-nav-inner{min-height:72px;display:flex;align-items:center;gap:22px;flex-wrap:wrap;padding:12px 14px}
+.cc-logo{color:#fff!important;text-decoration:none;font:800 1rem 'Manrope',sans-serif;display:inline-flex;gap:11px;align-items:center;white-space:nowrap}
+.cc-logo-mark{display:inline-grid;place-items:center;width:39px;height:39px;background:#555df6;border-radius:13px;font-size:1.25rem}
+.cc-logo small{display:block;font:600 .69rem 'DM Sans',sans-serif;color:#a9b4ef;margin-top:2px}
+.cc-nav-links{display:flex;align-items:center;flex-wrap:wrap;gap:3px;margin-left:auto}
+.cc-global-nav .cc-link{display:inline-flex;gap:6px;align-items:center;color:#b9c3e6;text-decoration:none;font-size:.8rem;font-weight:700;padding:9px 11px;border-radius:9px;transition:background .2s}
+.cc-global-nav .cc-link:hover,.cc-global-nav .cc-link.active{background:#35417e;color:#fff}
+.cc-global-nav .cc-logout{border:1px solid #54608c;margin-left:7px;color:#fff}
+.cc-student-nav{background:#fff;border-bottom:1px solid var(--cc-border);padding:9px max(25px,calc((100vw - 1230px)/2));display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.cc-student-nav a{font-size:.82rem;font-weight:700;text-decoration:none;padding:8px 13px;border-radius:9px;color:#6b7692}
+.cc-student-nav a.active,.cc-student-nav a:hover{background:#eeefff;color:#4b54c7}
+body.campus-subpage .navbar.navbar-dark{background:var(--cc-navy)!important;border-bottom:0!important;padding-top:14px!important;padding-bottom:14px!important}
+body.campus-subpage .navbar .navbar-brand{font-family:'Manrope',sans-serif;font-weight:800}
+body.campus-subpage :is(.wrap,.page,.page-wrap){max-width:1320px;margin-left:auto!important;margin-right:auto!important}
+body.campus-subpage :is(.wrap,.page){padding-left:20px;padding-right:20px}
+body.campus-subpage main.container-xl{max-width:1280px}
+body.campus-subpage :is(.card,.panel,.stat,.login-card){background:#fff;border:1px solid var(--cc-border)!important;border-radius:18px!important;box-shadow:var(--cc-shadow)!important}
+body.campus-subpage :is(.card-head,.panel-head){border-bottom-color:#edf0f7!important;padding-top:18px;padding-bottom:18px}
+body.campus-subpage :is(.card-body,.panel-body){color:var(--cc-ink)}
+body.campus-subpage :is(.muted,.hint,.text-muted){color:var(--cc-muted)!important}
+body.campus-subpage .table{--bs-table-bg:transparent;--bs-table-border-color:#eef0f6}
+body.campus-subpage .table thead th{background:#f8f9fe!important;color:#7c879d!important;letter-spacing:.055em;text-transform:uppercase;font-size:.72rem!important;font-weight:800;padding:13px 15px}
+body.campus-subpage .table tbody td{vertical-align:middle;padding:13px 15px}
+body.campus-subpage .table tbody tr:hover{background:#fafbff}
+body.campus-subpage :is(.btn,.form-control,.form-select,.input-group-text){border-radius:10px}
+body.campus-subpage :is(.btn-primary,.btn-navy){background:#515cf1!important;border-color:#515cf1!important;color:#fff!important;font-weight:700}
+body.campus-subpage :is(.btn-primary,.btn-navy):hover{background:#3f4bd8!important;border-color:#3f4bd8!important}
+body.campus-subpage :is(.btn-outline-primary,.btn-outline-navy){color:#4b56d0!important;border-color:#a8b0f6!important;font-weight:700}
+body.campus-subpage :is(.btn-outline-primary,.btn-outline-navy):hover{background:#515cf1!important;color:#fff!important}
+body.campus-subpage :is(.form-control,.form-select){border-color:#dfe4f0;min-height:42px;padding-left:12px}
+body.campus-subpage :is(.form-control,.form-select):focus{border-color:#8f99fa;box-shadow:0 0 0 .2rem rgba(81,92,241,.12)}
+body.campus-subpage .form-label{color:#45516d;font-size:.83rem;font-weight:700}
+body.campus-subpage :is(.badge,.pill,.status,.status-badge){border-radius:999px!important;font-weight:700}
+body.campus-subpage .alert{border-radius:13px}
+body.campus-subpage .breadcrumb a{text-decoration:none}
+body.campus-subpage .stat strong{color:#293768!important;font-family:'Manrope',sans-serif}
+body.campus-auth{background:radial-gradient(circle at 5% 6%,#e6e9ff 0,transparent 32%),radial-gradient(circle at 98% 96%,#e2f5f8 0,transparent 35%),#f6f7fc!important}
+body.campus-auth .login-card{width:min(470px,calc(100% - 30px));border-radius:23px!important;box-shadow:0 28px 80px rgba(25,35,85,.11)!important}
+body.campus-auth .login-card .card-body{padding:38px!important}
+body.campus-auth .brand{color:#26356e!important;font-size:1.45rem}
+body.campus-auth .btn-primary[style]{background:#515cf1!important;border-color:#515cf1!important}
+body.campus-auth .container[style*='850px']{max-width:900px!important}
+body.campus-auth .container>.card{border-radius:23px!important}
+.cc-auth-eyebrow{display:inline-flex;align-items:center;gap:9px;font-size:.73rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:#515cf1;margin-bottom:13px}
+.cc-auth-eyebrow i{display:grid;place-items:center;background:#e9ebff;border-radius:10px;width:30px;height:30px;font-size:1rem}
+@media(max-width:900px){.cc-global-nav{padding:0 9px}.cc-nav-inner{gap:9px}.cc-nav-links{width:100%;margin-left:0;overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px}.cc-global-nav .cc-link{white-space:nowrap}.cc-student-nav{padding:8px 15px;overflow-x:auto;flex-wrap:nowrap}.cc-student-nav a{white-space:nowrap}}
+@media(max-width:575px){body.campus-subpage :is(.wrap,.page){padding-left:14px;padding-right:14px}body.campus-auth .login-card .card-body{padding:27px!important}body.campus-subpage .table-responsive{border-radius:13px}}

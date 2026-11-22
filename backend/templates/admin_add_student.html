@@ -11,8 +11,12 @@
         .muted { color: #71819a; font-size: 13px; }
         .btn-primary { background: #17366e; border-color: #17366e; }
     </style>
+
+<link rel="stylesheet" href="{{ url_for('static', filename='css/campus_pages_theme.css') }}">
 </head>
-<body>
+<body class="campus-subpage campus-admin">
+<header class="cc-global-nav"><nav class="cc-nav-inner" aria-label="Admin navigation"><a class="cc-logo" href="{{ url_for('admin_dashboard') }}"><span class="cc-logo-mark">✦</span><span>Campus Career Hub<small>ADMIN WORKSPACE</small></span></a><div class="cc-nav-links"><a class="cc-link" href="{{ url_for('admin_dashboard') }}">Dashboard</a><a class="cc-link active" href="{{ url_for('admin_students') }}">Students</a><a class="cc-link" href="{{ url_for('admin_companies') }}">Companies</a><a class="cc-link" href="{{ url_for('admin_internships') }}">Internships</a><a class="cc-link" href="{{ url_for('admin_applications') }}">Applications</a><a class="cc-link" href="{{ url_for('admin_interviews') }}">Interviews</a><a class="cc-link" href="{{ url_for('admin_offers') }}">Offers</a><a class="cc-link cc-logout" href="{{ url_for('logout') }}">Log out</a></div></nav></header>
+
 <main class="container py-5" style="max-width: 900px;">
     <a href="{{ url_for('admin_students') }}" class="text-decoration-none">&larr; Back to Students</a>
     <div class="card shadow-sm mt-3">
